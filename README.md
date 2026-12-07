@@ -381,9 +381,8 @@ posApi:
 posWebSocket:
   install: true
   image: ghcr.io/travelaps/pos-web-socket:v<surum>
-  host: wss.otel.example.com
-  extraHosts:            # ayni servise giden ek domainler
-    - poswssvc.otel.example.com
+  host: poswssvc.otel.example.com
+  # extraHosts: []       # ayni servise giden ek domainler
   tlsSecretName: wildcard-otel-cert
   secretEnv:
     PRINTER_REMOTE_KEY: <posApi ile ayni>
@@ -417,9 +416,11 @@ Notlar:
 - eInvoice chart'taki `redis` servisini kullanir; merkezi alici listesi indirme isi
   `DISABLEIMPORTRECIPIENTLIST=true` ile kapalidir. Tarayici erisimi icin CORS
   varsayilan olarak `https://<angus.host>`'a aciktir (`eInvoice.corsOrigins`).
-- smartMenu'nun `assets/parameters.json` dosyasi chart tarafindan uretilir
-  (`serviceUrl`, `smartMenuWsUrl`, `wsUrl`, `hotelEndPoint`); `smartMenu.parameters`
-  ile degistirilebilir.
+- smartMenu'nun `assets/parameters.json` dosyasi, Elektra-Kubernetes'teki kurulumla
+  ayni sekilde `parameters-json` ConfigMap'inden baglanir. Icerigi chart uretir:
+  `wsUrl`/`wss` posWebSocket'e, `serviceUrl`/`smartMenuWsUrl` posApi'ye,
+  `hotelEndPoint` worker'a gider. `smartMenu.parameters` ile tek tek ezilebilir.
+- `wss.<domain>` bu chart'ta degildir: o adres ayri `messaging-core` uygulamasina aittir.
 - NAMS, PDF icin Chromium kullanir; `/dev/shm` bellekte `nams.shmSize` (512Mi) kadardir.
 - `--reuse-values` onceki chart surumunun varsayilanlarini kullanir, yeni anahtarlarin
   varsayilanlarini getirmez. Bu servisleri eski bir kuruluma eklerken

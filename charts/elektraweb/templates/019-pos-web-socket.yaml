@@ -1,7 +1,7 @@
 {{- $config := .Values.posWebSocket | default dict }}
 {{- if $config.install }}
 {{- $env := dict
-  "APIURL" (printf "https://%s/" .Values.worker.host)
+  "APIURL" (printf "https://%s" .Values.worker.host)
   "PORT" "8000"
 }}
 {{ include "elektraweb.app" (dict "root" . "key" "posWebSocket" "config" $config "name" "pos-web-socket" "port" 8000 "env" $env) }}

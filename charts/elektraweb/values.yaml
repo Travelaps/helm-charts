@@ -244,12 +244,12 @@ posApi:
 posWebSocket:
   install: false
   image: ghcr.io/travelaps/pos-web-socket:latest
-  host: wss
-  # Aynı servise yönlenecek ek domainler (ör. poswssvc)
+  host: poswssvc
+  # Aynı servise yönlenecek ek domainler
   extraHosts: []
   tlsSecretName: posws-cert
   # sslClusterIssuer: letsencrypt-prod
-  # Varsayılanlar: APIURL=https://<worker.host>/, PORT=8000
+  # Varsayılanlar: APIURL=https://<worker.host>, PORT=8000
   env: {}
   # PRINTER_REMOTE_KEY: posApi ile aynı olmalı; boşsa /printer-remote kapalıdır.
   secretEnv: {}
@@ -296,9 +296,11 @@ smartMenu:
   host: menu
   tlsSecretName: smartmenu-cert
   # sslClusterIssuer: letsencrypt-prod
-  # assets/parameters.json. Varsayılanlar:
-  #   serviceUrl=https://<posApi.host>, smartMenuWsUrl=wss://<posApi.host>,
-  #   wsUrl=https://<posWebSocket.host>, hotelEndPoint=https://<worker.host>
+  # assets/parameters.json, "parameters-json" ConfigMap'inden gelir. Varsayılanlar:
+  #   wsUrl=https://<posWebSocket.host>, wss=wss://<posWebSocket.host>,
+  #   hotelEndPoint=https://<worker.host>, serviceUrl=https://<posApi.host>,
+  #   smartMenuWsUrl=wss://<posApi.host>
+  # Buraya yazılan anahtarlar varsayılanları ezer.
   parameters: {}
   env: {}
   secretEnv: {}
