@@ -1,11 +1,53 @@
-{{- $config := .Values.eInvoice | default dict }}
-{{- if $config.install }}
-{{- $env := dict
-  "APIURL" (printf "https://%s" .Values.worker.host)
-  "REDISURL" "redis"
-  "REDISPORT" "6379"
-  "EFATURASERVISPORT" "8000"
-  "DISABLEIMPORTRECIPIENTLIST" "true"
-}}
-{{ include "elektraweb.app" (dict "root" . "key" "eInvoice" "config" $config "name" "einvoice-integrator" "port" 8000 "env" $env) }}
+{{- $eInvoice := .Values.eInvoice | default dict }}
+{{- if $eInvoice.install }}
+kind: Deployment
+apiVersion: apps/v1
+metadata:
+  name: einvoice-integrator
+  labels:
+    k8s-app: einvoice-integrator
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      k8s-app: einvoice-integrator
+  template:
+    metadata:
+      labels:
+        k8s-app: einvoice-integrator
+    spec:
+      imagePullSecrets:
+        - name: regcred
+      containers:
+        - name: einvoice-integrator
+          image: {{ if .Values.proxy.enabled }}{{ .Values.proxy.url }}/{{ end }}{{ $eInvoice.image }}
+          ports:
+            - containerPort: 8000
+          env:
+            - name: APIURL
+              value: https://{{ .Values.worker.host }}
+            - name: REDISURL
+              value: redis
+            # Merkezi alici listesi indirme isi otele ozel degil, kapali
+            - name: DISABLEIMPORTRECIPIENTLIST
+              value: "true"
+            {{- range $name, $value := $eInvoice.env }}
+            - name: {{ $name }}
+              value: {{ $value | toString | quote }}
+            {{- end }}
+---
+kind: Service
+apiVersion: v1
+metadata:
+  name: einvoice-integrator
+  labels:
+    k8s-app: einvoice-integrator
+spec:
+  type: ClusterIP
+  selector:
+    k8s-app: einvoice-integrator
+  ports:
+    - name: http
+      port: 8000
+      targetPort: 8000
 {{- end }}

@@ -215,94 +215,44 @@ callcenterintegration:
   host: callcenterintegration
   tlsSecretName: callcenterintegration-cert
   # sslClusterIssuer: letsencrypt-prod
-# Aşağıdaki uygulamalar için ortak ayarlar:
-#   env:            Konteynere düz ortam değişkeni olarak verilir; chart'ın
-#                   hesapladığı varsayılanları (APIURL vb.) ezer.
-#   secretEnv:      Gizli değişkenler; "<uygulama>-env" adlı Secret'a yazılır.
-#   existingSecret: Önceden oluşturulmuş bir Secret'ın tüm anahtarlarını env olarak yükler.
-#   resources:      Konteyner CPU/bellek istek ve limitleri.
-# Uygulamalar WebSocket bağlantılarını ve oturumları bellekte tuttuğu için tek replica çalışır.
-# POS Node.js API (github.com/Travelaps/pos-nodejs)
+# POS API (pos-nodejs)
 posApi:
   install: false
-  image: ghcr.io/travelaps/pos-nodejs:latest
+  image: ghcr.io/travelaps/pos-nodejs:v138
   host: posapi
   tlsSecretName: posapi-cert
   # sslClusterIssuer: letsencrypt-prod
-  # Varsayılanlar: APIURL=https://<worker.host>/
-  #   CORS_ORIGINS=https://<pos.host>,https://<angus.host>(,https://<smartMenu.host>)
-  #   PRINTER_REMOTE_WSV1_URL=http://pos-web-socket:8000 (posWebSocket kuruluysa)
-  # Postgres (PGHOST, PGUSER, PGDATABASE...) zorunlu değildir.
-  env: {}
-  #   ISLOCAL: "1"
-  # Önerilen gizli değişkenler: JWT_SECRET, PRINTER_REMOTE_KEY (posWebSocket ile aynı),
-  #   WEBSOCKETAPIKEY, CFACCESS, CFSECRET, CFACCESS_POS, CFSECRET_POS, OPENAI_API_KEY, VAPID_PRIVATE_KEY
-  secretEnv: {}
-  existingSecret: ""
-  resources: {}
-# POS WebSocket (github.com/Travelaps/pos-web-socket)
+# POS WebSocket
 posWebSocket:
   install: false
-  image: ghcr.io/travelaps/pos-web-socket:latest
+  image: ghcr.io/travelaps/pos-web-socket:v70
   host: poswssvc
-  # Aynı servise yönlenecek ek domainler
-  extraHosts: []
-  tlsSecretName: posws-cert
+  tlsSecretName: poswssvc-cert
   # sslClusterIssuer: letsencrypt-prod
-  # Varsayılanlar: APIURL=https://<worker.host>, PORT=8000
-  env: {}
-  # PRINTER_REMOTE_KEY: posApi ile aynı olmalı; boşsa /printer-remote kapalıdır.
-  secretEnv: {}
-  existingSecret: ""
-  resources: {}
-# Gece Raporu Mail Servisi - NAMS (github.com/Travelaps/night-audit-mail-service)
+# Gece Raporu Mail Servisi (NAMS)
 nams:
   install: false
   image: ghcr.io/travelaps/night-audit-mail-service:latest
   host: nams
   tlsSecretName: nams-cert
   # sslClusterIssuer: letsencrypt-prod
-  # Chromium (PDF) için /dev/shm boyutu
-  shmSize: 512Mi
-  # Varsayılanlar: APIURL=https://<worker.host>/, PORT=1337
-  env: {}
-  #   DEFAULT_LANGUAGE: TR
-  #   TENANT_COLUMN: HOTELID
-  # APITOKEN zorunludur (API çağrıları için servis LoginToken'ı).
-  secretEnv: {}
-  existingSecret: ""
-  resources: {}
-# E-Fatura Entegratörü (github.com/Travelaps/erp-efatura-services)
+  env:
+    APITOKEN: ""
+# E-Fatura Entegratörü
 eInvoice:
   install: false
-  image: ghcr.io/travelaps/erp-efatura-services:latest
+  image: ghcr.io/travelaps/erp-efatura-services:v77
   host: e-invoice-integrator
   tlsSecretName: einvoice-cert
   # sslClusterIssuer: letsencrypt-prod
-  # Tarayıcıdan erişime izin verilen adresler (CORS). Boşsa https://<angus.host>
-  corsOrigins: []
-  # Varsayılanlar: APIURL=https://<worker.host>, REDISURL=redis, REDISPORT=6379,
-  #   EFATURASERVISPORT=8000, DISABLEIMPORTRECIPIENTLIST=true
-  env: {}
-  #   LOGLEVEL: "20"
-  # Gizli değişkenler: APIKEY, EFINANSUSER, EFINANSPWD
-  secretEnv: {}
-  existingSecret: ""
-  resources: {}
-# Smart Menu / QR Menü (github.com/Travelaps/PosBooking)
+  env:
+    APIKEY: ""
+    EFINANSUSER: ""
+    EFINANSPWD: ""
+# Smart Menu (PosBooking)
 smartMenu:
   install: false
-  image: ghcr.io/travelaps/pos-booking:latest
+  image: ghcr.io/travelaps/pos-booking:v637
   host: menu
-  tlsSecretName: smartmenu-cert
+  tlsSecretName: menu-cert
   # sslClusterIssuer: letsencrypt-prod
-  # assets/parameters.json, "parameters-json" ConfigMap'inden gelir. Varsayılanlar:
-  #   wsUrl=https://<posWebSocket.host>, wss=wss://<posWebSocket.host>,
-  #   hotelEndPoint=https://<worker.host>, serviceUrl=https://<posApi.host>,
-  #   smartMenuWsUrl=wss://<posApi.host>
-  # Buraya yazılan anahtarlar varsayılanları ezer.
-  parameters: {}
-  env: {}
-  secretEnv: {}
-  existingSecret: ""
-  resources: {}

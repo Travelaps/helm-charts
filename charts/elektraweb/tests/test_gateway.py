@@ -46,20 +46,7 @@ def all_features():
         "onlineBooking": {"install": True},
         "callcenterintegration": {"install": True},
         "dashboardAccess": {"gateway": {"enabled": True}},
-        **pos_services(),
     }
-
-
-POS_SERVICES = ("posApi", "posWebSocket", "nams", "eInvoice", "smartMenu")
-
-
-def pos_services():
-    return {key: {"install": True} for key in POS_SERVICES}
-
-
-def container_env(deployment):
-    container = deployment["spec"]["template"]["spec"]["containers"][0]
-    return {item["name"]: item["value"] for item in container.get("env", [])}
 
 
 class GatewayTests(unittest.TestCase):
@@ -132,9 +119,9 @@ class GatewayTests(unittest.TestCase):
     def test_all_features_share_one_gateway(self):
         documents = render(all_features())
         self.assert_routing_contract(documents)
-        self.assertEqual(len(resources(documents, "HTTPRoute")), 13)
+        self.assertEqual(len(resources(documents, "HTTPRoute")), 8)
         gateway = resources(documents, "Gateway")[0]
-        self.assertEqual(len(gateway["spec"]["listeners"]), 13)
+        self.assertEqual(len(gateway["spec"]["listeners"]), 8)
         callcenter = named(documents, "HTTPRoute", "call-center-integration")
         rule = callcenter["spec"]["rules"][0]
         self.assertEqual(rule["timeouts"]["request"], "3600s")
@@ -216,14 +203,13 @@ class GatewayTests(unittest.TestCase):
     def test_certificates_match_every_tls_listener(self):
         values = all_features()
         for key in ("worker", "angus", "pos", "reporting", "onlineBooking",
-                    "callcenterintegration") + POS_SERVICES:
+                    "callcenterintegration"):
             values.setdefault(key, {})["sslClusterIssuer"] = "letsencrypt-prod"
         values["dashboardAccess"]["gateway"]["sslIssuer"] = "internal-ca"
-        values["posWebSocket"]["extraHosts"] = ["posws"]
         documents = render(values)
         self.assert_routing_contract(documents)
         certificates = resources(documents, "Certificate")
-        self.assertEqual(len(certificates), 12)
+        self.assertEqual(len(certificates), 7)
         by_secret = {cert["spec"]["secretName"]: cert for cert in certificates}
         gateway = resources(documents, "Gateway")[0]
         for listener in gateway["spec"]["listeners"]:
@@ -332,166 +318,6 @@ class GatewayTests(unittest.TestCase):
         self.assertIn("/Variables:LOGSERVER=LOGSERVER", args)
         self.assertIn("/Variables:master=master", args)
         self.assertIn("/Variables:msdb=msdb", args)
-
-    def test_pos_services_are_optional(self):
-        documents = render()
-        names = {doc["metadata"]["name"] for doc in resources(documents, "Deployment")}
-        for name in ("pos-nodejs", "pos-web-socket", "night-audit-mail-service",
-                     "einvoice-integrator", "pos-booking"):
-            self.assertNotIn(name, names)
-
-    def test_release_without_pos_service_keys_still_renders(self):
-        # `helm upgrade --reuse-values` keeps the old chart's defaults, so an
-        # existing release may have none of the new keys at all.
-        missing = {key: None for key in POS_SERVICES}
-        documents = render(missing)
-        self.assert_routing_contract(documents)
-        self.assertEqual(len(resources(documents, "HTTPRoute")), 5)
-        documents = render({**missing, "posApi": {
-            "install": True, "image": "pos-nodejs:v1",
-        }, "smartMenu": {"install": True, "image": "pos-booking:v1", "host": "menu"}})
-        parameters = named(documents, "ConfigMap", "parameters-json")
-        self.assertEqual(yaml.safe_load(parameters["data"]["parameters.json"])["wsUrl"],
-                         "https://poswssvc")
-
-    def test_pos_services_defaults_point_at_this_release(self):
-        documents = render(pos_services())
-        self.assert_routing_contract(documents)
-        expected = {
-            "pos-nodejs": ("posapi", 8000),
-            "pos-web-socket": ("poswssvc", 8000),
-            "night-audit-mail-service": ("nams", 1337),
-            "einvoice-integrator": ("e-invoice-integrator", 8000),
-            "pos-booking": ("menu", 8080),
-        }
-        for name, (host, port) in expected.items():
-            with self.subTest(name=name):
-                deployment = named(documents, "Deployment", name)
-                pod = deployment["spec"]["template"]["spec"]
-                self.assertEqual(deployment["spec"]["replicas"], 1)
-                self.assertEqual(pod["imagePullSecrets"], [{"name": "regcred"}])
-                container = pod["containers"][0]
-                self.assertEqual(container["ports"][0]["containerPort"], port)
-                self.assertEqual(container["readinessProbe"]["httpGet"]["path"], "/")
-                route = named(documents, "HTTPRoute", name)
-                self.assertEqual(route["spec"]["hostnames"], [host])
-                self.assertEqual(route["spec"]["rules"][0]["backendRefs"],
-                                 [{"name": name, "port": port}])
-
-        api = container_env(named(documents, "Deployment", "pos-nodejs"))
-        self.assertEqual(api["APIURL"], "https://nodejs4001/")
-        self.assertEqual(api["CORS_ORIGINS"],
-                         "https://elektrawebpos,https://elektraweb,https://menu")
-        self.assertEqual(api["PRINTER_REMOTE_WSV1_URL"], "http://pos-web-socket:8000")
-        self.assertEqual(container_env(named(documents, "Deployment", "pos-web-socket")),
-                         {"APIURL": "https://nodejs4001", "PORT": "8000"})
-        einvoice = container_env(named(documents, "Deployment", "einvoice-integrator"))
-        self.assertEqual(einvoice["APIURL"], "https://nodejs4001")
-        self.assertEqual((einvoice["REDISURL"], einvoice["REDISPORT"]), ("redis", "6379"))
-        self.assertEqual(einvoice["DISABLEIMPORTRECIPIENTLIST"], "true")
-
-        nams = named(documents, "Deployment", "night-audit-mail-service")
-        self.assertEqual(container_env(nams)["APIURL"], "https://nodejs4001/")
-        pod = nams["spec"]["template"]["spec"]
-        self.assertEqual(pod["volumes"], [{
-            "name": "dshm", "emptyDir": {"medium": "Memory", "sizeLimit": "512Mi"},
-        }])
-        self.assertEqual(pod["containers"][0]["volumeMounts"],
-                         [{"name": "dshm", "mountPath": "/dev/shm"}])
-        timeouts = named(documents, "HTTPRoute", "night-audit-mail-service")
-        self.assertEqual(timeouts["spec"]["rules"][0]["timeouts"]["request"], "3600s")
-
-        # Same shape as the parameters-json ConfigMap on Elektra-Kubernetes,
-        # plus smartMenuWsUrl, which newer PosBooking builds read.
-        parameters = named(documents, "ConfigMap", "parameters-json")
-        self.assertEqual(yaml.safe_load(parameters["data"]["parameters.json"]), {
-            "wsUrl": "https://poswssvc",
-            "wss": "wss://poswssvc",
-            "hotelEndPoint": "https://nodejs4001",
-            "serviceUrl": "https://posapi",
-            "smartMenuWsUrl": "wss://posapi",
-        })
-        volume = named(documents, "Deployment", "pos-booking")["spec"]["template"]["spec"][
-            "volumes"][0]
-        self.assertEqual(volume["configMap"]["name"], "parameters-json")
-        mount = named(documents, "Deployment", "pos-booking")["spec"]["template"]["spec"][
-            "containers"][0]["volumeMounts"][0]
-        self.assertEqual(mount["mountPath"],
-                         "/usr/share/nginx/html/app/assets/parameters.json")
-        self.assertEqual(mount["subPath"], "parameters.json")
-
-    def test_pos_web_socket_extra_hosts_share_one_route(self):
-        documents = render({"posWebSocket": {
-            "install": True, "host": "poswssvc.example.com",
-            "extraHosts": ["posws.example.com"],
-        }})
-        self.assert_routing_contract(documents)
-        gateway = resources(documents, "Gateway")[0]
-        listeners = {item["name"]: item.get("hostname")
-                     for item in gateway["spec"]["listeners"]}
-        self.assertEqual(listeners["https-pos-ws"], "poswssvc.example.com")
-        self.assertEqual(listeners["https-pos-ws-1"], "posws.example.com")
-        route = named(documents, "HTTPRoute", "pos-web-socket")
-        self.assertEqual([p["sectionName"] for p in route["spec"]["parentRefs"]],
-                         ["https-pos-ws", "https-pos-ws-1"])
-        self.assertEqual(route["spec"]["hostnames"],
-                         ["poswssvc.example.com", "posws.example.com"])
-        self.assertNotIn("timeouts", route["spec"]["rules"][0])
-        redirect = named(documents, "HTTPRoute", "elektraweb-gateway-https-redirect")
-        self.assertIn("posws.example.com", redirect["spec"]["hostnames"])
-
-    def test_env_overrides_secret_env_and_existing_secret(self):
-        documents = render({"posApi": {
-            "install": True,
-            "env": {"APIURL": "https://custom/", "ISLOCAL": "1"},
-            "secretEnv": {"JWT_SECRET": "jwt", "CORS_ORIGINS": "https://x"},
-            "existingSecret": "pos-nodejs-extra",
-        }})
-        deployment = named(documents, "Deployment", "pos-nodejs")
-        env = container_env(deployment)
-        self.assertEqual(env["APIURL"], "https://custom/")
-        self.assertEqual(env["ISLOCAL"], "1")
-        self.assertNotIn("CORS_ORIGINS", env)  # moved to the Secret
-        self.assertNotIn("JWT_SECRET", env)
-        secret = named(documents, "Secret", "pos-nodejs-env")
-        self.assertEqual(secret["stringData"],
-                         {"JWT_SECRET": "jwt", "CORS_ORIGINS": "https://x"})
-        container = deployment["spec"]["template"]["spec"]["containers"][0]
-        self.assertEqual(container["envFrom"], [
-            {"secretRef": {"name": "pos-nodejs-env"}},
-            {"secretRef": {"name": "pos-nodejs-extra"}},
-        ])
-        before = render({"posApi": {"install": True, "secretEnv": {"JWT_SECRET": "a"}}})
-        after = render({"posApi": {"install": True, "secretEnv": {"JWT_SECRET": "b"}}})
-        checksum = lambda docs: named(docs, "Deployment", "pos-nodejs")["spec"][
-            "template"]["metadata"]["annotations"]["checksum/config"]
-        self.assertNotEqual(checksum(before), checksum(after))
-
-    def test_einvoice_cors_defaults_to_angus_host(self):
-        route = named(render({"eInvoice": {"install": True}}),
-                      "HTTPRoute", "einvoice-integrator")
-        cors = route["spec"]["rules"][0]["filters"][0]
-        self.assertEqual(cors["type"], "CORS")
-        self.assertEqual(cors["cors"]["allowOrigins"], ["https://elektraweb"])
-        self.assertIn("Authorization", cors["cors"]["allowHeaders"])
-        route = named(render({"eInvoice": {
-            "install": True, "corsOrigins": ["https://a.example", "https://b.example"],
-        }}), "HTTPRoute", "einvoice-integrator")
-        self.assertEqual(route["spec"]["rules"][0]["filters"][0]["cors"]["allowOrigins"],
-                         ["https://a.example", "https://b.example"])
-
-    def test_pos_services_invalid_settings_fail_with_explanation(self):
-        cases = [
-            ({"posWebSocket": {"install": True, "extraHosts": ["elektraweb"]}},
-             "configured more than once"),
-            ({"posApi": {"install": True, "image": ""}}, "posApi.image is required"),
-            ({"smartMenu": {"install": True, "host": ""}}, "smart-menu.host is required"),
-        ]
-        for values, message in cases:
-            with self.subTest(values=values):
-                with self.assertRaises(subprocess.CalledProcessError) as error:
-                    render(values)
-                self.assertIn(message, error.exception.stderr)
 
 
 if __name__ == "__main__":

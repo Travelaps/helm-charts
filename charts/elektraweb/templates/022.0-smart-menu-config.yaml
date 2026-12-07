@@ -1,0 +1,18 @@
+{{- $smartMenu := .Values.smartMenu | default dict }}
+{{- if $smartMenu.install }}
+{{- $posApi := .Values.posApi | default dict }}
+{{- $posWebSocket := .Values.posWebSocket | default dict }}
+kind: ConfigMap
+apiVersion: v1
+metadata:
+  name: parameters-json
+data:
+  parameters.json: |
+    {
+      "wsUrl": "https://{{ $posWebSocket.host }}",
+      "wss": "wss://{{ $posWebSocket.host }}",
+      "hotelEndPoint": "https://{{ .Values.worker.host }}",
+      "serviceUrl": "https://{{ $posApi.host }}",
+      "smartMenuWsUrl": "wss://{{ $posApi.host }}"
+    }
+{{- end }}
