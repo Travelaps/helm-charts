@@ -12,7 +12,9 @@ spec:
     sectionName: http
   hostnames:
     {{- range $service := $services }}
-  - {{ $service.config.host | quote }}
+    {{- range $host := $service.hosts }}
+  - {{ $host | quote }}
+    {{- end }}
     {{- end }}
   rules:
   - filters:
@@ -31,14 +33,18 @@ metadata:
   namespace: {{ $.Release.Namespace }}
 spec:
   parentRefs:
+  {{- range $index, $host := $service.hosts }}
   - name: {{ $.Values.istio.gateway.name }}
-    sectionName: https-{{ $service.name }}
+    sectionName: {{ include "elektraweb.listenerName" (dict "service" $service "index" $index) }}
+  {{- end }}
   {{- if not $.Values.istio.httpsRedirect }}
   - name: {{ $.Values.istio.gateway.name }}
     sectionName: http
   {{- end }}
   hostnames:
-  - {{ $service.config.host | quote }}
+  {{- range $host := $service.hosts }}
+  - {{ $host | quote }}
+  {{- end }}
   rules:
   {{- if and (eq $service.name "worker") $.Values.fileUploader.install }}
   - matches:
@@ -103,6 +109,24 @@ spec:
         - GET
         - POST
         - OPTIONS
+        allowCredentials: true
+        maxAge: 600
+    {{- else if $service.cors }}
+    filters:
+    - type: CORS
+      cors:
+        allowOrigins:
+        {{- toYaml $service.cors.allowOrigins | nindent 8 }}
+        allowMethods:
+        - GET
+        - POST
+        - PUT
+        - OPTIONS
+        allowHeaders:
+        - Authorization
+        - Content-Type
+        - Accept
+        - X-Requested-With
         allowCredentials: true
         maxAge: 600
     {{- end }}

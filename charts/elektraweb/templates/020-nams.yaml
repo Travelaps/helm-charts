@@ -1,0 +1,11 @@
+{{- $config := .Values.nams | default dict }}
+{{- if $config.install }}
+{{- $env := dict
+  "APIURL" (printf "https://%s/" .Values.worker.host)
+  "PORT" "1337"
+}}
+{{- /* Chromium (Puppeteer) varsayilan 64MB /dev/shm ile cokebilir. */}}
+{{- $volumes := list (dict "name" "dshm" "emptyDir" (dict "medium" "Memory" "sizeLimit" ($config.shmSize | default "512Mi"))) }}
+{{- $volumeMounts := list (dict "name" "dshm" "mountPath" "/dev/shm") }}
+{{ include "elektraweb.app" (dict "root" . "key" "nams" "config" $config "name" "night-audit-mail-service" "port" 1337 "env" $env "volumes" $volumes "volumeMounts" $volumeMounts) }}
+{{- end }}

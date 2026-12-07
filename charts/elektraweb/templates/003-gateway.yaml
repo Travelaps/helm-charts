@@ -79,8 +79,9 @@ spec:
       namespaces:
         from: Same
   {{- range $service := $services }}
-  - name: https-{{ $service.name }}
-    hostname: {{ $service.config.host | quote }}
+  {{- range $index, $host := $service.hosts }}
+  - name: {{ include "elektraweb.listenerName" (dict "service" $service "index" $index) }}
+    hostname: {{ $host | quote }}
     port: 443
     protocol: HTTPS
     tls:
@@ -92,11 +93,12 @@ spec:
       namespaces:
         from: Same
   {{- end }}
+  {{- end }}
 {{- $certificates := dict }}
 {{- range $service := $services }}
 {{- $secret := $service.config.tlsSecretName | default $service.secret }}
 {{- $certificate := get $certificates $secret | default (dict "name" $service.name "hosts" list) }}
-{{- $_ := set $certificate "hosts" (append $certificate.hosts $service.config.host) }}
+{{- $_ := set $certificate "hosts" (concat $certificate.hosts $service.hosts) }}
 {{- if or $service.config.sslIssuer $service.config.sslClusterIssuer }}
 {{- $issuer := $service.config.sslClusterIssuer | default $service.config.sslIssuer }}
 {{- $kind := ternary "ClusterIssuer" "Issuer" (not (empty $service.config.sslClusterIssuer)) }}

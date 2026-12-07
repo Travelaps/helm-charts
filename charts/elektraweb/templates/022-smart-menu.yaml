@@ -1,0 +1,26 @@
+{{- $config := .Values.smartMenu | default dict }}
+{{- if $config.install }}
+{{- $posApiHost := dig "host" "posapi" (.Values.posApi | default dict) }}
+{{- $posWebSocketHost := dig "host" "wss" (.Values.posWebSocket | default dict) }}
+{{- $parameters := dict
+  "serviceUrl" (printf "https://%s" $posApiHost)
+  "smartMenuWsUrl" (printf "wss://%s" $posApiHost)
+  "wsUrl" (printf "https://%s" $posWebSocketHost)
+  "hotelEndPoint" (printf "https://%s" .Values.worker.host)
+}}
+{{- $parameters = merge (deepCopy ($config.parameters | default dict)) $parameters }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: pos-booking-parameters
+  namespace: {{ .Release.Namespace }}
+  labels:
+    k8s-app: pos-booking
+data:
+  parameters.json: |
+    {{- toPrettyJson $parameters | nindent 4 }}
+---
+{{- $volumes := list (dict "name" "parameters" "configMap" (dict "name" "pos-booking-parameters")) }}
+{{- $volumeMounts := list (dict "name" "parameters" "mountPath" "/usr/share/nginx/html/app/assets/parameters.json" "subPath" "parameters.json" "readOnly" true) }}
+{{ include "elektraweb.app" (dict "root" . "key" "smartMenu" "config" $config "name" "pos-booking" "port" 8080 "volumes" $volumes "volumeMounts" $volumeMounts "checksum" (toJson $parameters)) }}
+{{- end }}

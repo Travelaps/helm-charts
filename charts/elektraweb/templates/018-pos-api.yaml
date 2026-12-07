@@ -1,0 +1,17 @@
+{{- $config := .Values.posApi | default dict }}
+{{- if $config.install }}
+{{- $smartMenu := .Values.smartMenu | default dict }}
+{{- $posWebSocket := .Values.posWebSocket | default dict }}
+{{- $origins := list (printf "https://%s" .Values.pos.host) (printf "https://%s" .Values.angus.host) }}
+{{- if $smartMenu.install }}
+{{- $origins = append $origins (printf "https://%s" $smartMenu.host) }}
+{{- end }}
+{{- $env := dict
+  "APIURL" (printf "https://%s/" .Values.worker.host)
+  "CORS_ORIGINS" (join "," $origins)
+}}
+{{- if $posWebSocket.install }}
+{{- $_ := set $env "PRINTER_REMOTE_WSV1_URL" "http://pos-web-socket:8000" }}
+{{- end }}
+{{ include "elektraweb.app" (dict "root" . "key" "posApi" "config" $config "name" "pos-nodejs" "port" 8000 "env" $env) }}
+{{- end }}

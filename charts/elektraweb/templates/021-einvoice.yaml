@@ -1,0 +1,11 @@
+{{- $config := .Values.eInvoice | default dict }}
+{{- if $config.install }}
+{{- $env := dict
+  "APIURL" (printf "https://%s" .Values.worker.host)
+  "REDISURL" "redis"
+  "REDISPORT" "6379"
+  "EFATURASERVISPORT" "8000"
+  "DISABLEIMPORTRECIPIENTLIST" "true"
+}}
+{{ include "elektraweb.app" (dict "root" . "key" "eInvoice" "config" $config "name" "einvoice-integrator" "port" 8000 "env" $env) }}
+{{- end }}
