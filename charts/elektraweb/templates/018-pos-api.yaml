@@ -1,0 +1,47 @@
+{{- $posApi := .Values.posApi | default dict }}
+{{- if $posApi.install }}
+{{- $smartMenu := .Values.smartMenu | default dict }}
+kind: Deployment
+apiVersion: apps/v1
+metadata:
+  name: pos-nodejs
+  labels:
+    k8s-app: pos-nodejs
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      k8s-app: pos-nodejs
+  template:
+    metadata:
+      labels:
+        k8s-app: pos-nodejs
+    spec:
+      imagePullSecrets:
+        - name: regcred
+      containers:
+        - name: pos-nodejs
+          image: {{ if .Values.proxy.enabled }}{{ .Values.proxy.url }}/{{ end }}{{ $posApi.image }}
+          ports:
+            - containerPort: 8000
+          env:
+            - name: APIURL
+              value: https://{{ .Values.worker.host }}/
+            - name: CORS_ORIGINS
+              value: https://{{ .Values.pos.host }},https://{{ .Values.angus.host }}{{ if $smartMenu.install }},https://{{ $smartMenu.host }}{{ end }}
+---
+kind: Service
+apiVersion: v1
+metadata:
+  name: pos-nodejs
+  labels:
+    k8s-app: pos-nodejs
+spec:
+  type: ClusterIP
+  selector:
+    k8s-app: pos-nodejs
+  ports:
+    - name: http
+      port: 8000
+      targetPort: 8000
+{{- end }}

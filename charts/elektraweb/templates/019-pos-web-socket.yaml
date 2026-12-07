@@ -1,0 +1,44 @@
+{{- $posWebSocket := .Values.posWebSocket | default dict }}
+{{- if $posWebSocket.install }}
+kind: Deployment
+apiVersion: apps/v1
+metadata:
+  name: pos-web-socket
+  labels:
+    k8s-app: pos-web-socket
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      k8s-app: pos-web-socket
+  template:
+    metadata:
+      labels:
+        k8s-app: pos-web-socket
+    spec:
+      imagePullSecrets:
+        - name: regcred
+      containers:
+        - name: pos-web-socket
+          image: {{ if .Values.proxy.enabled }}{{ .Values.proxy.url }}/{{ end }}{{ $posWebSocket.image }}
+          ports:
+            - containerPort: 8000
+          env:
+            - name: APIURL
+              value: https://{{ .Values.worker.host }}
+---
+kind: Service
+apiVersion: v1
+metadata:
+  name: pos-web-socket
+  labels:
+    k8s-app: pos-web-socket
+spec:
+  type: ClusterIP
+  selector:
+    k8s-app: pos-web-socket
+  ports:
+    - name: http
+      port: 8000
+      targetPort: 8000
+{{- end }}

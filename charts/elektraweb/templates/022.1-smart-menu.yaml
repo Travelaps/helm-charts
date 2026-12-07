@@ -1,0 +1,51 @@
+{{- $smartMenu := .Values.smartMenu | default dict }}
+{{- if $smartMenu.install }}
+kind: Deployment
+apiVersion: apps/v1
+metadata:
+  name: pos-booking
+  labels:
+    k8s-app: pos-booking
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      k8s-app: pos-booking
+  template:
+    metadata:
+      labels:
+        k8s-app: pos-booking
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/022.0-smart-menu-config.yaml") . | sha256sum }}
+    spec:
+      imagePullSecrets:
+        - name: regcred
+      volumes:
+        - name: parameters
+          configMap:
+            name: parameters-json
+      containers:
+        - name: pos-booking
+          image: {{ if .Values.proxy.enabled }}{{ .Values.proxy.url }}/{{ end }}{{ $smartMenu.image }}
+          ports:
+            - containerPort: 8080
+          volumeMounts:
+            - name: parameters
+              mountPath: /usr/share/nginx/html/app/assets/parameters.json
+              subPath: parameters.json
+---
+kind: Service
+apiVersion: v1
+metadata:
+  name: pos-booking
+  labels:
+    k8s-app: pos-booking
+spec:
+  type: ClusterIP
+  selector:
+    k8s-app: pos-booking
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080
+{{- end }}

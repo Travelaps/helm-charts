@@ -1,0 +1,57 @@
+{{- $nams := .Values.nams | default dict }}
+{{- if $nams.install }}
+kind: Deployment
+apiVersion: apps/v1
+metadata:
+  name: night-audit-mail-service
+  labels:
+    k8s-app: night-audit-mail-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      k8s-app: night-audit-mail-service
+  template:
+    metadata:
+      labels:
+        k8s-app: night-audit-mail-service
+    spec:
+      imagePullSecrets:
+        - name: regcred
+      volumes:
+        # Chromium (PDF) varsayilan 64MB /dev/shm ile cokebilir
+        - name: dshm
+          emptyDir:
+            medium: Memory
+            sizeLimit: 512Mi
+      containers:
+        - name: night-audit-mail-service
+          image: {{ if .Values.proxy.enabled }}{{ .Values.proxy.url }}/{{ end }}{{ $nams.image }}
+          ports:
+            - containerPort: 1337
+          env:
+            - name: APIURL
+              value: https://{{ .Values.worker.host }}/
+            {{- range $name, $value := $nams.env }}
+            - name: {{ $name }}
+              value: {{ $value | toString | quote }}
+            {{- end }}
+          volumeMounts:
+            - name: dshm
+              mountPath: /dev/shm
+---
+kind: Service
+apiVersion: v1
+metadata:
+  name: night-audit-mail-service
+  labels:
+    k8s-app: night-audit-mail-service
+spec:
+  type: ClusterIP
+  selector:
+    k8s-app: night-audit-mail-service
+  ports:
+    - name: http
+      port: 1337
+      targetPort: 1337
+{{- end }}

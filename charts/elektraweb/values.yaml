@@ -215,3 +215,44 @@ callcenterintegration:
   host: callcenterintegration
   tlsSecretName: callcenterintegration-cert
   # sslClusterIssuer: letsencrypt-prod
+# POS API (pos-nodejs)
+posApi:
+  install: false
+  image: ghcr.io/travelaps/pos-nodejs:v138
+  host: posapi
+  tlsSecretName: posapi-cert
+  # sslClusterIssuer: letsencrypt-prod
+# POS WebSocket
+posWebSocket:
+  install: false
+  image: ghcr.io/travelaps/pos-web-socket:v70
+  host: poswssvc
+  tlsSecretName: poswssvc-cert
+  # sslClusterIssuer: letsencrypt-prod
+# Gece Raporu Mail Servisi (NAMS)
+nams:
+  install: false
+  image: ghcr.io/travelaps/night-audit-mail-service:latest
+  host: nams
+  tlsSecretName: nams-cert
+  # sslClusterIssuer: letsencrypt-prod
+  env:
+    APITOKEN: ""
+# E-Fatura Entegratörü
+eInvoice:
+  install: false
+  image: ghcr.io/travelaps/erp-efatura-services:v77
+  host: e-invoice-integrator
+  tlsSecretName: einvoice-cert
+  # sslClusterIssuer: letsencrypt-prod
+  env:
+    APIKEY: ""
+    EFINANSUSER: ""
+    EFINANSPWD: ""
+# Smart Menu (PosBooking)
+smartMenu:
+  install: false
+  image: ghcr.io/travelaps/pos-booking:v637
+  host: menu
+  tlsSecretName: menu-cert
+  # sslClusterIssuer: letsencrypt-prod
