@@ -223,7 +223,25 @@ Cok node'lu lokalde `istio.gateway.nodeSelector.kubernetes.io/hostname` degerini
 modemin yonlendirildigi sunucunun `kubectl get nodes` ciktisindaki adina ayarlayin.
 Tek sunucuda gerekli degildir. hostNetwork ayni node'un portlarini paylasir;
 chart port cakismasini onlemek icin tek replika ve `Recreate` kullanir.
-Gateway yenilenirken kisa erisim kesintisi olur. Dusuk portlara baglanabilmek icin
+Gateway yenilenirken kisa erisim kesintisi olur.
+
+Domain'ler birden fazla node'un IP'sine A kaydi ile yonlendiriliyorsa (ornegin iki
+sunucu, iki A kaydi) `istio.gateway.replicas` degerini bu node sayisina cikarin ve
+hostname `nodeSelector`'i kullanmayin:
+
+```yaml
+istio:
+  gateway:
+    hostNetwork: true
+    replicas: 2
+    nodeSelector: {}
+```
+
+Chart bu durumda her node'a tek gateway koyar (`podAntiAffinity`) ve guncellemede
+node'lari sirayla yeniler (`RollingUpdate`, `maxSurge: 0`, `maxUnavailable: 1`).
+Gateway alacak node sayisi `replicas` degerinden azsa fazla pod `Pending` kalir.
+DNS round-robin saglik kontrolu yapmaz: kapali bir node'un IP'sini alan istemci,
+diger A kaydini deneyene kadar bekleyebilir. Dusuk portlara baglanabilmek icin
 yalnizca gateway container'i UID 0 + `NET_BIND_SERVICE` ile calisir; privileged
 mod acilmaz. Sunucunun 15020/15021/15090 yonetim/metric portlarini internete
 acmayin, firewall'da sadece gerekli aglardan erisime izin verin.

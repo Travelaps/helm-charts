@@ -171,6 +171,9 @@ istio:
     # Cloud: hostNetwork=false, serviceType=LoadBalancer kullanin.
     hostNetwork: true
     serviceType: LoadBalancer
+    # hostNetwork ile her node'a en fazla 1 gateway duser. Domain birden fazla
+    # node'un IP'sine A kaydi ile yonleniyorsa replicas'i o node sayisina cikarin
+    # (hostname nodeSelector kullanmadan).
     replicas: 1
     # Cok node varsa modem yonlendirmesinin yapildigi sunucuyu secin.
     # nodeSelector:

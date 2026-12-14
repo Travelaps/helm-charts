@@ -1,10 +1,13 @@
 {{- if .Values.istio.enabled }}
 {{- $gateway := .Values.istio.gateway }}
-{{- if and $gateway.hostNetwork (ne (int $gateway.replicas) 1) }}
-{{- fail "istio.gateway.replicas must be 1 with hostNetwork (ports 80/443 are exclusive)" }}
-{{- end }}
-{{- if lt (int $gateway.replicas) 1 }}
+{{- $replicas := int $gateway.replicas }}
+{{- if lt $replicas 1 }}
 {{- fail "istio.gateway.replicas must be at least 1" }}
+{{- end }}
+{{- /* hostNetwork owns ports 80/443 of its node, so extra replicas must land on other nodes. */}}
+{{- $perNode := and $gateway.hostNetwork (gt $replicas 1) }}
+{{- if and $perNode (hasKey ($gateway.nodeSelector | default dict) "kubernetes.io/hostname") }}
+{{- fail "istio.gateway.replicas > 1 with hostNetwork runs one gateway per node; do not pin nodeSelector to a single kubernetes.io/hostname" }}
 {{- end }}
 {{- if not (has $gateway.serviceType (list "ClusterIP" "LoadBalancer" "NodePort")) }}
 {{- fail "istio.gateway.serviceType must be ClusterIP, LoadBalancer or NodePort" }}
@@ -19,7 +22,14 @@ data:
   deployment: |
     spec:
       replicas: {{ $gateway.replicas }}
-      {{- if $gateway.hostNetwork }}
+      {{- if $perNode }}
+      # One gateway per node: replace them one node at a time, never all at once.
+      strategy:
+        type: RollingUpdate
+        rollingUpdate:
+          maxSurge: 0
+          maxUnavailable: 1
+      {{- else if $gateway.hostNetwork }}
       strategy:
         type: Recreate
         rollingUpdate: null
@@ -29,6 +39,15 @@ data:
           {{- with $gateway.nodeSelector }}
           nodeSelector:
             {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- if $perNode }}
+          affinity:
+            podAntiAffinity:
+              requiredDuringSchedulingIgnoredDuringExecution:
+              - topologyKey: kubernetes.io/hostname
+                labelSelector:
+                  matchLabels:
+                    gateway.networking.k8s.io/gateway-name: {{ $gateway.name }}
           {{- end }}
           {{- if $gateway.hostNetwork }}
           hostNetwork: true
