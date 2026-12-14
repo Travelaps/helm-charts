@@ -114,7 +114,33 @@ class GatewayTests(unittest.TestCase):
         self.assertEqual(security["capabilities"], {
             "drop": ["ALL"], "add": ["NET_BIND_SERVICE"],
         })
+        self.assertNotIn("affinity", pod)
         self.assertNotIn("horizontalPodAutoscaler", options)
+
+    def test_multi_node_host_network_runs_one_gateway_per_node(self):
+        documents = render({"istio": {"gateway": {"name": "hotel-edge", "replicas": 2}}})
+        self.assert_routing_contract(documents)
+        options = named(documents, "ConfigMap", "hotel-edge-options")["data"]
+        deployment = yaml.safe_load(options["deployment"])["spec"]
+        self.assertEqual(deployment["replicas"], 2)
+        self.assertEqual(deployment["strategy"], {
+            "type": "RollingUpdate",
+            "rollingUpdate": {"maxSurge": 0, "maxUnavailable": 1},
+        })
+        pod = deployment["template"]["spec"]
+        self.assertIs(pod["hostNetwork"], True)
+        self.assertNotIn("nodeSelector", pod)
+        self.assertEqual(pod["affinity"], {"podAntiAffinity": {
+            "requiredDuringSchedulingIgnoredDuringExecution": [{
+                "topologyKey": "kubernetes.io/hostname",
+                "labelSelector": {"matchLabels": {
+                    "gateway.networking.k8s.io/gateway-name": "hotel-edge",
+                }},
+            }],
+        }})
+        security = pod["containers"][0]["securityContext"]
+        self.assertIs(security["privileged"], False)
+        self.assertEqual(security["capabilities"]["add"], ["NET_BIND_SERVICE"])
 
     def test_all_features_share_one_gateway(self):
         documents = render(all_features())
@@ -284,8 +310,10 @@ class GatewayTests(unittest.TestCase):
 
     def test_invalid_settings_fail_with_explanation(self):
         cases = [
-            ({"istio": {"gateway": {"replicas": 2}}}, "must be 1 with hostNetwork"),
-            ({"istio": {"gateway": {"replicas": 0}}}, "must be 1 with hostNetwork"),
+            ({"istio": {"gateway": {"replicas": 0}}}, "must be at least 1"),
+            ({"istio": {"gateway": {
+                "replicas": 2, "nodeSelector": {"kubernetes.io/hostname": "hotel-01"},
+            }}}, "one gateway per node"),
             ({"istio": {"gateway": {"hostNetwork": False, "replicas": 0}}},
              "must be at least 1"),
             ({"istio": {"gateway": {"serviceType": "ExternalName"}}},
