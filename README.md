@@ -402,9 +402,18 @@ CRD'leri, mesh'siz Istio, cert-manager ve **elektraweb >= 1.8.0**.
 
 ### Kurulum
 
-**1. Elektraweb values'una personel listener'lari ekle.** Personel'in
+**1. Elektraweb gateway'inde personel listener'larini ac.** Personel'in
 domainleri elektraweb gateway'inde `https-personel-*` listener'lari olarak
-acilir. `host` ve `tlsSecretName` degerleri personel values'undaki
+acilir. Listener varsayilanlari personel chart'inin varsayilanlariyla birebir
+ayni oldugundan, standart domainler (`personelapi`, `personel`,
+`personelreport`) icin tek parametre yeterlidir:
+
+```bash
+helm upgrade elektraweb travelaps/elektraweb --reuse-values --set istio.gateway.personel.enabled=true --timeout 120m
+```
+
+Ozel domain kullanacaksaniz listener blogunu values dosyaniza ekleyin;
+`host` ve `tlsSecretName` degerleri personel values'undaki
 `worker`/`angus`/`reporting` ayarlariyla birebir ayni olmali:
 
 ```yaml
