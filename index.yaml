@@ -3,6 +3,17 @@ entries:
   Personel:
   - apiVersion: v2
     appVersion: 1-452-0
+    created: "2026-12-20T11:17:32.950249546Z"
+    description: Personel Helm Chart
+    digest: 64cc2d7fb7f776af30f43e818c78e57b7d160adec8ad5ff3b942098a40ccd659
+    kubeVersion: '>=1.32.0-0'
+    name: Personel
+    type: application
+    urls:
+    - https://github.com/Travelaps/helm-charts/releases/download/Personel-1.2.0/Personel-1.2.0.tgz
+    version: 1.2.0
+  - apiVersion: v2
+    appVersion: 1-452-0
     created: "2026-12-20T09:52:36.344390172Z"
     description: Personel Helm Chart
     digest: acab4619cf4c67e5bbfc583e078659aa87da27dc15ff325eb697c97ba78d5932
@@ -10143,4 +10154,4 @@ entries:
     urls:
     - https://github.com/Travelaps/helm-charts/releases/download/portal-ttseyahat-1.0.0/portal-ttseyahat-1.0.0.tgz
     version: 1.0.0
-generated: "2026-12-20T09:52:36.563980264Z"
+generated: "2026-12-20T11:17:32.958311653Z"
