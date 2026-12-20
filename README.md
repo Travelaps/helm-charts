@@ -401,8 +401,11 @@ Domainler ve karsilik gelen servisler:
 | `angus.host`       | angus:80         | `angus`         |
 | `reporting.host`   | reportingcore:5000 | `reporting`   |
 
-`fileUploader.install: true` iken `/files` yolu file-uploader:80'a yonlendirilir
-(CORS ve 600s timeout dahil). Ornek values:
+`/files` yolu personel'in kendi degil, **elektraweb release'inde kurulu**
+file-uploader service'ine yonlendirilir (`fileUploader.namespace`, varsayilan
+`default` — elektraweb'in kurulu oldugu namespace; CORS ve 600s timeout dahil).
+Personel kendi file-uploader kopyasini kurmaz; cross-namespace erisim icin
+dar kapsamli bir ReferenceGrant olusturulur. Ornek values:
 
 ```yaml
 worker:
@@ -423,8 +426,8 @@ istio:
 
 Ingress'ten degisen davranislar: nginx'e ozel 30 MB body-size limiti ve
 reporting cookie affinity otomatik tasinmadi. Bu surumde uygulama image
-surumleri ElektraWeb ile hizalandi (nodejs-worker v571, angus v1131,
-SQL creation script onprem-v26).
+surumleri ghcr.io'daki en guncel paketlere cekildi (nodejs-worker v694,
+nodejs-http v33-beta, angus v2483, SQL creation script onprem-v26).
 
 Chart gelistirme kontrolu:
 

@@ -10,8 +10,8 @@ worker:
   host: personelapi
   tlsSecretName: nodejs3013-cert
   # sslClusterIssuer: letsencrypt-staging
-  image: ghcr.io/travelaps/nodejs-worker:v571
-  httpImage: ghcr.io/travelaps/nodejs-http:v28-beta
+  image: ghcr.io/travelaps/nodejs-worker:v694
+  httpImage: ghcr.io/travelaps/nodejs-http:v33-beta
   replicas: 1
   config:
     dbConfig:
@@ -37,7 +37,7 @@ sql:
 angus:
   install: true
   tlsSecretName: elektraweb
-  image: ghcr.io/travelaps/angus:v1131
+  image: ghcr.io/travelaps/angus:v2483
   host: personel
   # sslClusterIssuer: letsencrypt-staging
   azureSettings:
@@ -56,22 +56,12 @@ reporting:
 staticData:
   install: true
   image: ghcr.io/travelaps/personel-static-data:v1
-# File Uploader
+# File Uploader: personel kendi kopyasini kurmaz; elektraweb release'inde kurulu
+# file-uploader service'ini kullanir. namespace = elektraweb'in kurulu oldugu
+# namespace (varsayilan: default). /files yolu bu service'e yonlendirilir.
 fileUploader:
-  install: false
-  image: ghcr.io/travelaps/file-uploader:v3
-  env:
-    TRUSTED_ORIGINS: '["https://personel"]'
-    TRUSTED_IPS: '["*"]'
-    ALLOWED_FILETYPES: '["*"]'
-    ALLOWED_TOKENS: '["TOKEN"]'
-  volumes:
-    - name: files
-      persistentVolumeClaim:
-        claimName: file-uploader
-  volumeMounts:
-    - name: files
-      mountPath: /app/uploads/files/
+  enabled: true
+  namespace: default
 # Kubernetes Gateway API + Istio (sidecar/mesh yok)
 istio:
   enabled: true

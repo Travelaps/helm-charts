@@ -1,5 +1,22 @@
 {{- if .Values.istio.enabled }}
 {{- $services := include "personel.gatewayServices" . | fromYamlArray }}
+{{- if and .Values.fileUploader.enabled (ne .Values.fileUploader.namespace .Release.Namespace) }}
+apiVersion: gateway.networking.k8s.io/v1beta1
+kind: ReferenceGrant
+metadata:
+  name: file-uploader
+  namespace: {{ .Values.fileUploader.namespace }}
+spec:
+  from:
+  - group: gateway.networking.k8s.io
+    kind: HTTPRoute
+    namespace: {{ .Release.Namespace }}
+  to:
+  - group: ""
+    kind: Service
+    name: file-uploader
+---
+{{- end }}
 {{- if .Values.istio.httpsRedirect }}
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
@@ -40,13 +57,14 @@ spec:
   hostnames:
   - {{ $service.config.host | quote }}
   rules:
-  {{- if and (eq $service.name "worker") $.Values.fileUploader.install }}
+  {{- if and (eq $service.name "worker") $.Values.fileUploader.enabled }}
   - matches:
     - path:
         type: PathPrefix
         value: /files
     backendRefs:
     - name: file-uploader
+      namespace: {{ $.Values.fileUploader.namespace }}
       port: 80
     timeouts:
       request: 600s

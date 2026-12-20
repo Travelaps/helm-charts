@@ -65,6 +65,8 @@ class GatewayTests(unittest.TestCase):
                     self.assertIn(listener["hostname"], route["spec"]["hostnames"])
             for rule in route["spec"]["rules"]:
                 for backend in rule.get("backendRefs", []):
+                    if backend.get("namespace", namespace) != namespace:
+                        continue  # baska release'in servisi (elektraweb file-uploader)
                     service = services[(namespace, backend["name"])]
                     self.assertIn(
                         backend["port"],
@@ -129,16 +131,18 @@ class GatewayTests(unittest.TestCase):
         self.assertIs(security["privileged"], False)
         self.assertEqual(security["capabilities"]["add"], ["NET_BIND_SERVICE"])
 
-    def test_files_route_is_optional_and_more_specific(self):
-        route = named(render(), "HTTPRoute", "nodejs-http")
-        self.assertEqual(len(route["spec"]["rules"]), 1)
-        documents = render({"fileUploader": {"install": True}})
+    def test_files_route_uses_elektraweb_file_uploader(self):
+        documents = render()
+        self.assertFalse([d for d in documents if d["kind"] == "Deployment"
+                          and d["metadata"]["name"] == "file-uploader"])
         route = named(documents, "HTTPRoute", "nodejs-http")
         files, catch_all = route["spec"]["rules"]
         self.assertEqual(files["matches"][0]["path"], {
             "type": "PathPrefix", "value": "/files",
         })
-        self.assertEqual(files["backendRefs"], [{"name": "file-uploader", "port": 80}])
+        self.assertEqual(files["backendRefs"], [{
+            "name": "file-uploader", "namespace": "default", "port": 80,
+        }])
         self.assertEqual(files["timeouts"]["request"], "600s")
         cors = files["filters"][0]["cors"]
         self.assertEqual(cors["maxAge"], 86400)
@@ -146,6 +150,27 @@ class GatewayTests(unittest.TestCase):
         self.assertIn("PUT", cors["allowMethods"])
         self.assertEqual(catch_all["backendRefs"], [{"name": "nodejs-http", "port": 8080}])
         self.assertEqual(catch_all["timeouts"]["request"], "600s")
+        grant = named(documents, "ReferenceGrant", "file-uploader")
+        self.assertEqual(grant["metadata"]["namespace"], "default")
+        self.assertEqual(grant["spec"]["from"], [{
+            "group": "gateway.networking.k8s.io", "kind": "HTTPRoute",
+            "namespace": "personel",
+        }])
+        self.assertEqual(grant["spec"]["to"], [{
+            "group": "", "kind": "Service", "name": "file-uploader",
+        }])
+        # ayni namespace'te ReferenceGrant gerekmez
+        documents = render({"fileUploader": {"namespace": "personel"}})
+        self.assertFalse(resources(documents, "ReferenceGrant"))
+        route = named(documents, "HTTPRoute", "nodejs-http")
+        self.assertEqual(route["spec"]["rules"][0]["backendRefs"], [{
+            "name": "file-uploader", "namespace": "personel", "port": 80,
+        }])
+        # tamamen kapatilabilir
+        documents = render({"fileUploader": {"enabled": False}})
+        route = named(documents, "HTTPRoute", "nodejs-http")
+        self.assertEqual(len(route["spec"]["rules"]), 1)
+        self.assertFalse(resources(documents, "ReferenceGrant"))
 
     def test_http_redirect_and_plain_http_mode(self):
         documents = render()
@@ -236,7 +261,7 @@ class GatewayTests(unittest.TestCase):
         )
 
     def test_disabled_gateway_emits_no_edge_resources(self):
-        values = {"fileUploader": {"install": True}, "istio": {"enabled": False}}
+        values = {"fileUploader": {"enabled": True}, "istio": {"enabled": False}}
         documents = render(values)
         for kind in ("Gateway", "HTTPRoute", "Certificate", "ReferenceGrant",
                      "DestinationRule", "VirtualService", "Ingress"):
