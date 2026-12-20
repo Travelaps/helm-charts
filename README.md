@@ -412,7 +412,7 @@ ayni oldugundan, standart domainler (`personelapi`, `personel`,
 helm upgrade elektraweb travelaps/elektraweb --reuse-values --set istio.gateway.personel.enabled=true --timeout 120m
 ```
 
-Ozel domain kullanacaksaniz listener blogunu values dosyaniza ekleyin;
+Ozel domain kullanacaksaniz listener blogunu values dosyanizda duzenleyin;
 `host` ve `tlsSecretName` degerleri personel values'undaki
 `worker`/`angus`/`reporting` ayarlariyla birebir ayni olmali:
 
@@ -434,10 +434,12 @@ istio:
 ```
 
 ```bash
-helm get values elektraweb > elektraweb-values.yaml
-# elektraweb-values.yaml icine ustteki personel blogunu ekleyin,
-# host'lari personel domainlerinizle ayarlayin
-helm upgrade elektraweb travelaps/elektraweb --values elektraweb-values.yaml --timeout 120m
+helm show values travelaps/elektraweb > values.yaml
+# values.yaml icindeki istio.gateway.personel blogunu duzenleyin:
+# enabled: true yapin, host'lari personel domainlerinizle ayarlayin
+# (mevcut kurulumda ozel parametreler varsa kurulumda kullandiginiz
+#  values dosyasini duzenleyin, show values varsayilanlari verir)
+helm upgrade elektraweb travelaps/elektraweb --values values.yaml --timeout 120m
 ```
 
 Bu upgrade gateway pod'unu yeniden baslatmaz; yeni listener'lar Istio
