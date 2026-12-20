@@ -181,6 +181,22 @@ istio:
     nodeSelector: {}
     # Cloud saglayicisina ozel Service annotation'lari.
     serviceAnnotations: {}
+    # Personel chart'i lokalde bu gateway'i paylasir (attach modu): personel
+    # kendi gateway'ini kurmaz, HTTPRoute'larini bu gateway'in
+    # https-personel-* listener'larina baglar. host/tlsSecretName degerleri
+    # personel values'undaki worker/angus/reporting ayarlariyla ayni olmali.
+    personel:
+      enabled: false
+      listeners:
+      - service: worker
+        host: personelapi
+        tlsSecretName: nodejs3013-cert
+      - service: angus
+        host: personel
+        tlsSecretName: personel-cert
+      - service: reporting
+        host: personelreport
+        tlsSecretName: personelreport-cert
   # HTTP -> HTTPS yönlendirme
   httpsRedirect: true
 # Create Hotel?

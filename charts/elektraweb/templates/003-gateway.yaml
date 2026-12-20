@@ -13,6 +13,7 @@
 {{- fail "istio.gateway.serviceType must be ClusterIP, LoadBalancer or NodePort" }}
 {{- end }}
 {{- $services := include "elektraweb.gatewayServices" . | fromYamlArray }}
+{{- $personel := include "elektraweb.personelListeners" . | fromYamlArray }}
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -96,7 +97,9 @@ spec:
     protocol: HTTP
     allowedRoutes:
       namespaces:
-        from: Same
+        # Personel attach modunda redirect route'u personel namespace'inden
+        # baglanir; personel acikken hepsine izin vermek gerekir.
+        from: {{ if $personel }}All{{ else }}Same{{ end }}
   {{- range $service := $services }}
   - name: https-{{ $service.name }}
     hostname: {{ $service.config.host | quote }}
@@ -110,6 +113,20 @@ spec:
     allowedRoutes:
       namespaces:
         from: Same
+  {{- end }}
+  {{- range $listener := $personel }}
+  - name: https-personel-{{ $listener.service }}
+    hostname: {{ $listener.host | quote }}
+    port: 443
+    protocol: HTTPS
+    tls:
+      mode: Terminate
+      certificateRefs:
+      - kind: Secret
+        name: {{ $listener.tlsSecretName }}
+    allowedRoutes:
+      namespaces:
+        from: All
   {{- end }}
 {{- $certificates := dict }}
 {{- range $service := $services }}

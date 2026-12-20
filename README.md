@@ -36,7 +36,7 @@ Sunucunun LAN IP'sini DHCP rezervasyonu/statik ayarla sabitleyin. Chart varsayil
 olarak **hostNetwork** kullanir: NodePort, MetalLB veya ek bir gateway IP'si
 gerektirmez. Tek `elektraweb-gateway` Kubernetes Gateway API kaynagi olusturulur;
 Istio bu kaynaktan gateway Deployment ve Service'ini otomatik olusturur.
-Tum uygulamalar (opsiyonel dashboard dahil) ayni gateway'i `HTTPRoute` ile kullanir.
+Tum uygulamalar (opsiyonel dashboard ve personel dahil) ayni gateway'i `HTTPRoute` ile kullanir.
 Uygulama pod'larina sidecar eklenmez; ambient/ztunnel kurulmaz.
 
 - Erişime açık olması gereken domainler: (sadece kurulum sırasında değil program çalışırken de erişebilmeli, aksi taktirde kapanan programı geri açamayabilir)
@@ -352,8 +352,8 @@ DNS-01 alternatifleri: https://cert-manager.io/docs/configuration/acme/dns01/
 
 ### Ingress'ten degisen davranislar
 
-Bu degisiklik yalnizca `charts/elektraweb` icindir. Chart artik Ingress veya
-VirtualService olusturmaz. CORS ve uygulama timeout'lari HTTPRoute'a tasindi;
+Bu degisiklik `charts/elektraweb` ve `charts/personel` icindir. Bu chart'lar artik
+Ingress veya VirtualService olusturmaz. CORS ve uygulama timeout'lari HTTPRoute'a tasindi;
 HTTPRoute request timeout toplam istek suresidir, nginx read/send idle timeout
 ile birebir ayni degildir. `/files` yalnizca fileUploader aktifken yonlendirilir.
 Nginx'e ozel gzip, 30 MB body-size limiti, callcenter rate-limit ve reporting
@@ -382,6 +382,162 @@ helm lint charts/elektraweb --kube-version 1.35.0
 ```
 
 Helm PATH'te degilse `HELM_BIN` ortam degiskenine executable yolunu verin.
+
+<br>
+
+## Personel
+
+Personel chart'i ElektraWeb ile ayni gateway standardini kullanir (Istio
+Gateway API, mesh yok, uygulama basina `HTTPRoute`). **Personel tek basina
+kurulmaz**: elektraweb kurulumu tamamlandiktan sonra kurulur. Lokal tek
+sunucuda personel kendi gateway'ini KURMAZ — iki hostNetwork gateway ayni
+node'un 80/443 portunu paylasamaz. Personel, elektraweb'in
+`elektraweb-gateway`'ine baglanir (**attach modu**); kendi gateway'ini
+yalnizca cok node'lu kume/cloud kurulumlarinda kurar. Personel kendi
+namespace'ine kurulur (or. `personel`) ve file-uploader'i elektraweb
+release'inden kullanir.
+
+Onkosullar (elektraweb kurulumunda zaten yapilmis olmali): Gateway API v1.5.0
+CRD'leri, mesh'siz Istio, cert-manager ve **elektraweb >= 1.8.0**.
+
+### Kurulum
+
+**1. Elektraweb values'una personel listener'lari ekle.** Personel'in
+domainleri elektraweb gateway'inde `https-personel-*` listener'lari olarak
+acilir. `host` ve `tlsSecretName` degerleri personel values'undaki
+`worker`/`angus`/`reporting` ayarlariyla birebir ayni olmali:
+
+```yaml
+istio:
+  gateway:
+    personel:
+      enabled: true
+      listeners:
+      - service: worker
+        host: personelapi
+        tlsSecretName: nodejs3013-cert
+      - service: angus
+        host: personel
+        tlsSecretName: personel-cert
+      - service: reporting
+        host: personelreport
+        tlsSecretName: personelreport-cert
+```
+
+```bash
+helm get values elektraweb > elektraweb-values.yaml
+# elektraweb-values.yaml icine ustteki personel blogunu ekleyin,
+# host'lari personel domainlerinizle ayarlayin
+helm upgrade elektraweb travelaps/elektraweb --values elektraweb-values.yaml --timeout 120m
+```
+
+Bu upgrade gateway pod'unu yeniden baslatmaz; yeni listener'lar Istio
+tarafinda dinamik eklenir.
+
+**2. Personel'i attach modunda kur.** `helm show values` ile cikarilan
+values dosyasinda en az sunlari ayarlayin:
+
+```yaml
+worker:
+  host: personelapi            # elektraweb personel listener hostu ile ayni
+  tlsSecretName: nodejs3013-cert
+angus:
+  host: personel
+  tlsSecretName: personel-cert
+reporting:
+  host: personelreport
+  tlsSecretName: personelreport-cert
+fileUploader:
+  enabled: true
+  namespace: default           # elektraweb'in kurulu oldugu namespace
+istio:
+  enabled: true
+  gateway:
+    create: false              # attach modu: elektraweb gateway'ini kullan
+    name: elektraweb-gateway   # elektraweb values'undaki istio.gateway.name
+    namespace: default         # elektraweb gateway'inin namespace'i (zorunlu)
+  httpsRedirect: true
+```
+
+```bash
+helm show values travelaps/personel > values.yaml
+nano values.yaml
+helm install personel travelaps/personel --values values.yaml --namespace personel --create-namespace --timeout 30m
+```
+
+**3. Dogrula:**
+
+```bash
+kubectl -n personel get httproutes.gateway.networking.k8s.io
+# personel route'larinda Accepted=True ve ResolvedRefs=True beklenir
+kubectl -n default describe gateways.gateway.networking.k8s.io elektraweb-gateway
+# https-personel-* listener'larinda Ready=True olmali
+kubectl -n personel get pods
+```
+
+### Guncelleme
+
+```bash
+helm repo update
+helm get values personel --namespace personel > values.yaml
+nano values.yaml
+helm upgrade personel travelaps/personel --values values.yaml --namespace personel --timeout 30m
+```
+
+### Silme
+
+```bash
+helm uninstall personel --namespace personel
+# Elektraweb gateway'inde kalan personel listener'larini kapatmak icin
+# elektraweb values'undan personel blogunu kaldirip elektraweb'i upgrade edin.
+```
+
+### Domainler ve servisler
+
+| Host (values)      | Servis           | values anahtari |
+|--------------------|------------------|-----------------|
+| `worker.host`      | nodejs-http:8080 | `worker`        |
+| `angus.host`       | angus:80         | `angus`         |
+| `reporting.host`   | reportingcore:5000 | `reporting`   |
+
+`/files` yolu personel'in kendi degil, **elektraweb release'inde kurulu**
+file-uploader service'ine yonlendirilir (`fileUploader.namespace`, varsayilan
+`default` — elektraweb'in kurulu oldugu namespace; CORS ve 600s timeout dahil).
+Personel kendi file-uploader kopyasini kurmaz; cross-namespace erisim icin
+dar kapsamli bir ReferenceGrant olusturulur.
+
+### Kendi gateway'i (cok node / cloud)
+
+Personel'in kendi gateway'ine gercekten ihtiyac varsa (cok node'lu kume,
+cloud'da urun basina ayri LoadBalancer):
+
+```yaml
+istio:
+  gateway:
+    create: true
+    name: personel-gateway
+    hostNetwork: false
+    serviceType: LoadBalancer
+    replicas: 2
+```
+
+**UYARI:** Tek node'lu lokal kurulumda `create: true` + `hostNetwork`
+KULLANMAYIN — elektraweb gateway'i 80/443'u zaten dinler, personel gateway
+podu portu alamaz ve `Pending`/`CrashLoop` olur. Lokalde attach modunu kullanin.
+
+Ingress'ten degisen davranislar: nginx'e ozel 30 MB body-size limiti ve
+reporting cookie affinity otomatik tasinmadi. Bu surumde uygulama image
+surumleri ghcr.io'daki en guncel paketlere cekildi (nodejs-worker v694,
+nodejs-http v33-beta, angus v2483, SQL creation script onprem-v26).
+
+Chart gelistirme kontrolu:
+
+```bash
+python -m pip install -r charts/personel/tests/requirements.txt
+python -B -m unittest discover -s charts/personel/tests -v
+helm lint charts/personel --kube-version 1.35.0
+```
+
 # Longhorn multipath
   https://longhorn.io/kb/troubleshooting-volume-with-multipath/
   

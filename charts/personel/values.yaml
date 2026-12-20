@@ -10,8 +10,8 @@ worker:
   host: personelapi
   tlsSecretName: nodejs3013-cert
   # sslClusterIssuer: letsencrypt-staging
-  image: ghcr.io/travelaps/nodejs-worker:v523
-  httpImage: ghcr.io/travelaps/nodejs-http:v28-beta
+  image: ghcr.io/travelaps/nodejs-worker:v694
+  httpImage: ghcr.io/travelaps/nodejs-http:v33-beta
   replicas: 1
   config:
     dbConfig:
@@ -32,12 +32,12 @@ sql:
   agentEnabled: true
   runCreationScripts: true
   createSqlAgentJobs: true
-  creationScriptImage: ghcr.io/travelaps/elektrawebdb:onprem-v15
+  creationScriptImage: ghcr.io/travelaps/elektrawebdb:onprem-v26
 # Angus
 angus:
   install: true
-  tlsSecretName: elektraweb
-  image: ghcr.io/travelaps/angus:v565
+  tlsSecretName: personel-cert
+  image: ghcr.io/travelaps/angus:v2483
   host: personel
   # sslClusterIssuer: letsencrypt-staging
   azureSettings:
@@ -56,22 +56,38 @@ reporting:
 staticData:
   install: true
   image: ghcr.io/travelaps/personel-static-data:v1
-# File Uploader
+# File Uploader: personel kendi kopyasini kurmaz; elektraweb release'inde kurulu
+# file-uploader service'ini kullanir. namespace = elektraweb'in kurulu oldugu
+# namespace (varsayilan: default). /files yolu bu service'e yonlendirilir.
 fileUploader:
-  install: false
-  image: ghcr.io/travelaps/file-uploader:v3
-  env:
-    TRUSTED_ORIGINS: '["https://personel"]'
-    TRUSTED_IPS: '["*"]'
-    ALLOWED_FILETYPES: '["*"]'
-    ALLOWED_TOKENS: '["TOKEN"]'
-  volumes:
-    - name: files
-      persistentVolumeClaim:
-        claimName: file-uploader
-  volumeMounts:
-    - name: files
-      mountPath: /app/uploads/files/
-# Nginx Ingress
-ingressNginx:
-  class: public
+  enabled: true
+  namespace: default
+# Kubernetes Gateway API + Istio (sidecar/mesh yok)
+istio:
+  enabled: true
+  gateway:
+    # true: personel kendi gateway'ini kurar (cok node'lu kume / cloud).
+    # false: attach modu — elektraweb'in gateway'ini kullanir. Lokal tek
+    # sunucuda bunu kullanin: iki hostNetwork gateway ayni node'un 80/443
+    # portunu paylasamaz. Oncesi: elektraweb values'unda
+    # istio.gateway.personel blogu acik olmali (elektraweb >= 1.8.0).
+    create: true
+    name: personel-gateway
+    # Attach modunda elektraweb gateway'inin namespace'i (zorunlu, or. default).
+    namespace: ""
+    # Lokal: sunucunun 80/443 portlarini dogrudan dinler, ek IP gerekmez.
+    # Cloud: hostNetwork=false, serviceType=LoadBalancer kullanin.
+    hostNetwork: true
+    serviceType: LoadBalancer
+    # hostNetwork ile her node'a en fazla 1 gateway duser. Domain birden fazla
+    # node'un IP'sine A kaydi ile yonleniyorsa replicas'i o node sayisina cikarin
+    # (hostname nodeSelector kullanmadan).
+    replicas: 1
+    # Cok node varsa modem yonlendirmesinin yapildigi sunucuyu secin.
+    # nodeSelector:
+    #   kubernetes.io/hostname: hotel-server
+    nodeSelector: {}
+    # Cloud saglayicisina ozel Service annotation'lari.
+    serviceAnnotations: {}
+  # HTTP -> HTTPS yönlendirme
+  httpsRedirect: true

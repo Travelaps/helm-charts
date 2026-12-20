@@ -30,3 +30,32 @@
 {{- end -}}
 {{- toYaml $services -}}
 {{- end -}}
+
+{{- define "elektraweb.personelListeners" -}}
+{{- $listeners := list -}}
+{{- $personel := .Values.istio.gateway.personel | default dict -}}
+{{- if $personel.enabled -}}
+{{- $hosts := dict -}}
+{{- range $service := include "elektraweb.gatewayServices" . | fromYamlArray -}}
+{{- $_ := set $hosts $service.config.host true -}}
+{{- end -}}
+{{- $names := dict -}}
+{{- range $listener := $personel.listeners | default list -}}
+{{- $host := required "istio.gateway.personel.listeners.host is required" $listener.host -}}
+{{- $service := required "istio.gateway.personel.listeners.service is required" $listener.service -}}
+{{- if hasKey $hosts $host -}}
+{{- fail (printf "Gateway host %s is configured more than once" $host) -}}
+{{- end -}}
+{{- if hasKey $names $service -}}
+{{- fail (printf "Gateway listener https-personel-%s is configured more than once" $service) -}}
+{{- end -}}
+{{- $_ := set $hosts $host true -}}
+{{- $_ := set $names $service true -}}
+{{- $listeners = append $listeners (dict "service" $service "host" $host "tlsSecretName" (required "istio.gateway.personel.listeners.tlsSecretName is required" $listener.tlsSecretName)) -}}
+{{- end -}}
+{{- if not $listeners -}}
+{{- fail "istio.gateway.personel.listeners must have at least one entry when personel is enabled" -}}
+{{- end -}}
+{{- end -}}
+{{- toYaml $listeners -}}
+{{- end -}}
