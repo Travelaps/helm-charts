@@ -3,6 +3,17 @@ entries:
   Personel:
   - apiVersion: v2
     appVersion: 1-452-0
+    created: "2026-12-20T09:52:36.344390172Z"
+    description: Personel Helm Chart
+    digest: acab4619cf4c67e5bbfc583e078659aa87da27dc15ff325eb697c97ba78d5932
+    kubeVersion: '>=1.32.0-0'
+    name: Personel
+    type: application
+    urls:
+    - https://github.com/Travelaps/helm-charts/releases/download/Personel-1.1.0/Personel-1.1.0.tgz
+    version: 1.1.0
+  - apiVersion: v2
+    appVersion: 1-452-0
     created: "2024-11-14T13:37:51.02289857Z"
     description: Personel Helm Chart
     digest: 884b389fb607b66dd31a4fc89d34b7890a0d6c6c13520847f04eb03351e84dc2
@@ -201,6 +212,17 @@ entries:
     - https://github.com/Travelaps/helm-charts/releases/download/cm-booking-api-1.0.527/cm-booking-api-1.0.527.tgz
     version: 1.0.527
   elektraweb:
+  - apiVersion: v2
+    appVersion: 1-452-0
+    created: "2026-12-20T09:52:36.555173004Z"
+    description: ElektraWeb Helm Chart
+    digest: 9aead3a33b024897efed8c0f0352ac446b63632f954b020419f9610adb55d23f
+    kubeVersion: '>=1.32.0-0'
+    name: elektraweb
+    type: application
+    urls:
+    - https://github.com/Travelaps/helm-charts/releases/download/elektraweb-1.8.0/elektraweb-1.8.0.tgz
+    version: 1.8.0
   - apiVersion: v2
     appVersion: 1-452-0
     created: "2026-12-14T12:26:03.748356592Z"
@@ -10121,4 +10143,4 @@ entries:
     urls:
     - https://github.com/Travelaps/helm-charts/releases/download/portal-ttseyahat-1.0.0/portal-ttseyahat-1.0.0.tgz
     version: 1.0.0
-generated: "2026-12-14T12:26:03.75563866Z"
+generated: "2026-12-20T09:52:36.563980264Z"
