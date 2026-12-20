@@ -1,5 +1,8 @@
 {{- if .Values.istio.enabled }}
 {{- $gateway := .Values.istio.gateway }}
+{{- $attach := not $gateway.create }}
+{{- $services := include "personel.gatewayServices" . | fromYamlArray }}
+{{- if $gateway.create }}
 {{- $replicas := int $gateway.replicas }}
 {{- if lt $replicas 1 }}
 {{- fail "istio.gateway.replicas must be at least 1" }}
@@ -12,7 +15,6 @@
 {{- if not (has $gateway.serviceType (list "ClusterIP" "LoadBalancer" "NodePort")) }}
 {{- fail "istio.gateway.serviceType must be ClusterIP, LoadBalancer or NodePort" }}
 {{- end }}
-{{- $services := include "personel.gatewayServices" . | fromYamlArray }}
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -111,6 +113,7 @@ spec:
       namespaces:
         from: Same
   {{- end }}
+{{- end }}
 {{- $certificates := dict }}
 {{- range $service := $services }}
 {{- $secret := $service.config.tlsSecretName | default $service.secret }}
@@ -133,8 +136,11 @@ spec:
 apiVersion: cert-manager.io/v1
 kind: Certificate
 metadata:
-  name: {{ $certificate.name }}-cert
-  namespace: {{ $.Release.Namespace }}
+  # Attach modunda sertifika gateway namespace'inde olusur (secret'in listener
+  # tarafindan gorunmesi icin) ve elektraweb'in ayni adli Certificate'lariyla
+  # cakismasin diye personel- oneki alir.
+  name: {{ ternary "personel-" "" $attach }}{{ $certificate.name }}-cert
+  namespace: {{ ternary $gateway.namespace $.Release.Namespace $attach }}
 spec:
   secretName: {{ $secret }}
   dnsNames:

@@ -26,6 +26,9 @@ metadata:
 spec:
   parentRefs:
   - name: {{ .Values.istio.gateway.name }}
+    {{- if not .Values.istio.gateway.create }}
+    namespace: {{ .Values.istio.gateway.namespace }}
+    {{- end }}
     sectionName: http
   hostnames:
     {{- range $service := $services }}
@@ -49,9 +52,15 @@ metadata:
 spec:
   parentRefs:
   - name: {{ $.Values.istio.gateway.name }}
-    sectionName: https-{{ $service.name }}
+    {{- if not $.Values.istio.gateway.create }}
+    namespace: {{ $.Values.istio.gateway.namespace }}
+    {{- end }}
+    sectionName: {{ $service.sectionName }}
   {{- if not $.Values.istio.httpsRedirect }}
   - name: {{ $.Values.istio.gateway.name }}
+    {{- if not $.Values.istio.gateway.create }}
+    namespace: {{ $.Values.istio.gateway.namespace }}
+    {{- end }}
     sectionName: http
   {{- end }}
   hostnames:

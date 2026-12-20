@@ -279,6 +279,49 @@ class GatewayTests(unittest.TestCase):
             ["http", "https-worker"],
         )
 
+    def test_attach_mode_shares_elektraweb_gateway(self):
+        values = {"istio": {"gateway": {
+            "create": False, "name": "elektraweb-gateway", "namespace": "default",
+        }}}
+        documents = render(values)
+        self.assertFalse(resources(documents, "Gateway"))
+        self.assertFalse([doc for doc in resources(documents, "ConfigMap")
+                           if doc["metadata"]["name"].endswith("-options")])
+        routes = resources(documents, "HTTPRoute")
+        self.assertEqual(len(routes), 4)
+        for route in routes:
+            for parent in route["spec"]["parentRefs"]:
+                self.assertEqual(parent["name"], "elektraweb-gateway")
+                self.assertEqual(parent["namespace"], "default")
+        worker = named(documents, "HTTPRoute", "nodejs-http")
+        self.assertEqual(
+            [parent["sectionName"] for parent in worker["spec"]["parentRefs"]],
+            ["https-personel-worker"],
+        )
+        self.assertEqual(
+            named(documents, "HTTPRoute", "angus")
+            ["spec"]["parentRefs"][0]["sectionName"], "https-personel-angus")
+        self.assertEqual(
+            named(documents, "HTTPRoute", "reportingcore")
+            ["spec"]["parentRefs"][0]["sectionName"], "https-personel-reporting")
+        redirect = named(documents, "HTTPRoute", "elektraweb-gateway-https-redirect")
+        self.assertEqual(redirect["spec"]["parentRefs"][0]["sectionName"], "http")
+        # file-uploader erisimi personel namespace'inden gelir
+        grant = named(documents, "ReferenceGrant", "file-uploader")
+        self.assertEqual(grant["spec"]["from"][0]["namespace"], "personel")
+        # sertifikalar gateway namespace'inde personel- onekiyle olusur
+        values["worker"] = {"sslClusterIssuer": "letsencrypt-prod"}
+        values["angus"] = {"sslClusterIssuer": "letsencrypt-prod"}
+        documents = render(values)
+        certificates = resources(documents, "Certificate")
+        self.assertEqual(len(certificates), 2)
+        for cert in certificates:
+            self.assertEqual(cert["metadata"]["namespace"], "default")
+            self.assertTrue(cert["metadata"]["name"].startswith("personel-"))
+        by_secret = {cert["spec"]["secretName"]: cert for cert in certificates}
+        self.assertIn("personelapi", by_secret["nodejs3013-cert"]["spec"]["dnsNames"])
+        self.assertIn("personel", by_secret["personel-cert"]["spec"]["dnsNames"])
+
     def test_invalid_settings_fail_with_explanation(self):
         cases = [
             ({"istio": {"gateway": {"replicas": 0}}}, "must be at least 1"),
@@ -291,6 +334,8 @@ class GatewayTests(unittest.TestCase):
              "serviceType must be"),
             ({"angus": {"host": "personelapi"}}, "configured more than once"),
             ({"worker": {"host": ""}}, "worker.host is required"),
+            ({"istio": {"gateway": {"create": False}}},
+             "istio.gateway.namespace is required"),
             ({
                 "worker": {"tlsSecretName": "shared", "sslIssuer": "one"},
                 "angus": {"tlsSecretName": "shared", "sslIssuer": "two"},

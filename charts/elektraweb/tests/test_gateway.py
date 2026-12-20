@@ -67,8 +67,11 @@ class GatewayTests(unittest.TestCase):
             for parent in route["spec"]["parentRefs"]:
                 self.assertEqual(parent["name"], gateway["metadata"]["name"])
                 listener = listeners[parent["sectionName"]]
-                self.assertEqual(
-                    listener["allowedRoutes"]["namespaces"]["from"], "Same"
+                # HTTPS listener'lar yalnizca elektraweb'in kendi route'larini
+                # alir; http listener'i personel attach modunda All olabilir.
+                self.assertIn(
+                    listener["allowedRoutes"]["namespaces"]["from"],
+                    ["Same", "All"] if listener["protocol"] == "HTTP" else ["Same"],
                 )
                 if listener["protocol"] == "HTTPS":
                     self.assertIn(listener["hostname"], route["spec"]["hostnames"])
@@ -308,6 +311,45 @@ class GatewayTests(unittest.TestCase):
             ["http", "https-worker"],
         )
 
+    def test_personel_listeners_share_the_gateway(self):
+        documents = render()
+        gateway = resources(documents, "Gateway")[0]
+        self.assertFalse([item for item in gateway["spec"]["listeners"]
+                          if item["name"].startswith("https-personel-")])
+        self.assertEqual(
+            gateway["spec"]["listeners"][0]["allowedRoutes"]["namespaces"]["from"],
+            "Same",
+        )
+        documents = render({"istio": {"gateway": {"personel": {"enabled": True}}}})
+        self.assert_routing_contract(documents)
+        gateway = resources(documents, "Gateway")[0]
+        listeners = {item["name"]: item for item in gateway["spec"]["listeners"]}
+        self.assertEqual(listeners["http"]["allowedRoutes"]["namespaces"]["from"], "All")
+        for name in ("https-personel-worker", "https-personel-angus",
+                     "https-personel-reporting"):
+            listener = listeners[name]
+            self.assertEqual(listener["port"], 443)
+            self.assertEqual(listener["protocol"], "HTTPS")
+            self.assertEqual(listener["tls"]["mode"], "Terminate")
+            self.assertEqual(listener["allowedRoutes"]["namespaces"]["from"], "All")
+        self.assertEqual(listeners["https-personel-worker"]["hostname"], "personelapi")
+        self.assertEqual(listeners["https-personel-worker"]["tls"]
+                         ["certificateRefs"][0]["name"], "nodejs3013-cert")
+        self.assertEqual(listeners["https-personel-angus"]["hostname"], "personel")
+        self.assertEqual(listeners["https-personel-angus"]["tls"]
+                         ["certificateRefs"][0]["name"], "personel-cert")
+        self.assertEqual(listeners["https-personel-reporting"]["hostname"],
+                         "personelreport")
+        self.assertEqual(listeners["https-personel-reporting"]["tls"]
+                         ["certificateRefs"][0]["name"], "personelreport-cert")
+        # elektraweb kendi route'larini personel listener'larina baglamaz ve
+        # personel sertifikalarini uretmez (personel chart'inin sorumlulugu)
+        for route in resources(documents, "HTTPRoute"):
+            for parent in route["spec"]["parentRefs"]:
+                self.assertFalse(parent["sectionName"].startswith("https-personel-"))
+        self.assertFalse([cert for cert in resources(documents, "Certificate")
+                          if cert["metadata"]["name"].startswith("personel-")])
+
     def test_invalid_settings_fail_with_explanation(self):
         cases = [
             ({"istio": {"gateway": {"replicas": 0}}}, "must be at least 1"),
@@ -320,6 +362,25 @@ class GatewayTests(unittest.TestCase):
              "serviceType must be"),
             ({"angus": {"host": "nodejs4001"}}, "configured more than once"),
             ({"worker": {"host": ""}}, "worker.host is required"),
+            ({"istio": {"gateway": {"personel": {
+                "enabled": True,
+                "listeners": [{"service": "worker", "host": "nodejs4001",
+                               "tlsSecretName": "x"}],
+            }}}}, "configured more than once"),
+            ({"istio": {"gateway": {"personel": {
+                "enabled": True,
+                "listeners": [{"service": "worker", "host": "a",
+                               "tlsSecretName": "x"},
+                              {"service": "worker", "host": "b",
+                               "tlsSecretName": "y"}],
+            }}}}, "configured more than once"),
+            ({"istio": {"gateway": {"personel": {
+                "enabled": True, "listeners": [{"service": "worker",
+                                                "tlsSecretName": "x"}],
+            }}}}, "listeners.host is required"),
+            ({"istio": {"gateway": {"personel": {
+                "enabled": True, "listeners": []},
+            }}}, "must have at least one entry"),
             ({
                 "worker": {"tlsSecretName": "shared", "sslIssuer": "one"},
                 "angus": {"tlsSecretName": "shared", "sslIssuer": "two"},

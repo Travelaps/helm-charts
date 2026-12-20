@@ -36,7 +36,7 @@ sql:
 # Angus
 angus:
   install: true
-  tlsSecretName: elektraweb
+  tlsSecretName: personel-cert
   image: ghcr.io/travelaps/angus:v2483
   host: personel
   # sslClusterIssuer: letsencrypt-staging
@@ -47,7 +47,7 @@ angus:
 reporting:
   install: true
   host: personelreport
-  tlsSecretName: elektrawebreport-cert
+  tlsSecretName: personelreport-cert
   # sslClusterIssuer: letsencrypt-staging
   sqlServer: sql
   sqlUser: sa
@@ -66,7 +66,15 @@ fileUploader:
 istio:
   enabled: true
   gateway:
+    # true: personel kendi gateway'ini kurar (cok node'lu kume / cloud).
+    # false: attach modu — elektraweb'in gateway'ini kullanir. Lokal tek
+    # sunucuda bunu kullanin: iki hostNetwork gateway ayni node'un 80/443
+    # portunu paylasamaz. Oncesi: elektraweb values'unda
+    # istio.gateway.personel blogu acik olmali (elektraweb >= 1.8.0).
+    create: true
     name: personel-gateway
+    # Attach modunda elektraweb gateway'inin namespace'i (zorunlu, or. default).
+    namespace: ""
     # Lokal: sunucunun 80/443 portlarini dogrudan dinler, ek IP gerekmez.
     # Cloud: hostNetwork=false, serviceType=LoadBalancer kullanin.
     hostNetwork: true
