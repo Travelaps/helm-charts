@@ -469,9 +469,9 @@ istio:
 ```
 
 ```bash
-helm show values travelaps/personel > values.yaml
+helm show values travelaps/Personel > values.yaml
 nano values.yaml
-helm install personel travelaps/personel --values values.yaml --namespace personel --create-namespace --timeout 30m
+helm install personel travelaps/Personel --values values.yaml --namespace personel --create-namespace --timeout 30m
 ```
 
 **3. Dogrula:**
@@ -490,7 +490,7 @@ kubectl -n personel get pods
 helm repo update
 helm get values personel --namespace personel > values.yaml
 nano values.yaml
-helm upgrade personel travelaps/personel --values values.yaml --namespace personel --timeout 30m
+helm upgrade personel travelaps/Personel --values values.yaml --namespace personel --timeout 30m
 ```
 
 ### Silme
