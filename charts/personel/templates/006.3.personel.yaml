@@ -19,7 +19,7 @@ spec:
           image: {{ .Values.sql.creationScriptImage }}
           args:
             - /Action:Publish
-            - /SourceFile:/elektrawebdb/PERSONEL/PERSONEL.dacpac
+            - /SourceFile:/personeldb/PERSONEL/PERSONEL.dacpac
             - /TargetServerName:tcp:{{ .Values.sql.connection.server }},{{ .Values.sql.connection.port }}
             - /TargetUser:{{ .Values.sql.connection.user }}
             - /TargetPassword:{{ .Values.sql.connection.password }}
@@ -27,4 +27,12 @@ spec:
             - /Variables:master=master
             - /Variables:msdb=msdb
             - /Variables:DDLEVENTS={{ .Values.dbNames.DDLEVENTS }}
+            - /Variables:ERSDEVELOPER={{ .Values.dbNames.ERSDEVELOPER }}
+            - /Variables:PERSONEL={{ .Values.dbNames.PERSONEL }}
+            - /Variables:PERSONEL_LOGS={{ .Values.dbNames.PERSONEL_LOGS }}
+            - /TargetTrustServerCertificate:True
+            - /SourceTrustServerCertificate:True
+{{- range .Values.sql.publishOptions }}
+            - {{ . }}
+{{- end }}
 {{ end }}
