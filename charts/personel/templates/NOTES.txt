@@ -1,0 +1,19 @@
+Personel başarıyla kuruldu!
+{{ if .Values.istio.enabled }}
+Gateway: {{ .Values.istio.gateway.name }} ({{ .Release.Namespace }})
+{{ if .Values.istio.gateway.hostNetwork }}
+Domainleri sunucunun LAN IP'sine yonlendirin, TCP 80/443 portlarini acin.
+Internet erisimi icin modem 80/443 -> sunucu 80/443 yonlendirmesi yapin.
+{{ else }}
+Gateway IP: kubectl -n {{ .Release.Namespace }} get svc {{ .Values.istio.gateway.name }}-istio
+{{ end }}
+HTTPS icin TLS secret'lari hazir olmali veya sslIssuer/sslClusterIssuer ayarlanmalidir.
+Durum: kubectl -n {{ .Release.Namespace }} get gateways.gateway.networking.k8s.io,httproutes.gateway.networking.k8s.io
+{{ end }}
+Personel API: https://{{ .Values.worker.host }}/
+{{ if .Values.angus.install }}
+Angus: https://{{ .Values.angus.host }}/
+{{ end }}
+{{ if .Values.reporting.install }}
+Raporlama: https://{{ .Values.reporting.host }}/
+{{ end }}

@@ -352,8 +352,8 @@ DNS-01 alternatifleri: https://cert-manager.io/docs/configuration/acme/dns01/
 
 ### Ingress'ten degisen davranislar
 
-Bu degisiklik yalnizca `charts/elektraweb` icindir. Chart artik Ingress veya
-VirtualService olusturmaz. CORS ve uygulama timeout'lari HTTPRoute'a tasindi;
+Bu degisiklik `charts/elektraweb` ve `charts/personel` icindir. Bu chart'lar artik
+Ingress veya VirtualService olusturmaz. CORS ve uygulama timeout'lari HTTPRoute'a tasindi;
 HTTPRoute request timeout toplam istek suresidir, nginx read/send idle timeout
 ile birebir ayni degildir. `/files` yalnizca fileUploader aktifken yonlendirilir.
 Nginx'e ozel gzip, 30 MB body-size limiti, callcenter rate-limit ve reporting
@@ -382,6 +382,58 @@ helm lint charts/elektraweb --kube-version 1.35.0
 ```
 
 Helm PATH'te degilse `HELM_BIN` ortam degiskenine executable yolunu verin.
+
+<br>
+
+## Personel
+
+Personel chart'i ElektraWeb ile ayni gateway standardini kullanir: tek
+`personel-gateway` (Istio Gateway API, mesh yok), uygulama basina `HTTPRoute`,
+varsayilan hostNetwork. Kurulum onkosullari (Gateway API v1.5.0 CRD'leri,
+mesh'siz Istio, cert-manager) ve lokal/cloud gateway ayarlari icin yukaridaki
+ElektraWeb bolumune bakin.
+
+Domainler ve karsilik gelen servisler:
+
+| Host (values)      | Servis           | values anahtari |
+|--------------------|------------------|-----------------|
+| `worker.host`      | nodejs-http:8080 | `worker`        |
+| `angus.host`       | angus:80         | `angus`         |
+| `reporting.host`   | reportingcore:5000 | `reporting`   |
+
+`fileUploader.install: true` iken `/files` yolu file-uploader:80'a yonlendirilir
+(CORS ve 600s timeout dahil). Ornek values:
+
+```yaml
+worker:
+  host: personelapi
+  tlsSecretName: nodejs3013-cert
+angus:
+  host: personel
+  tlsSecretName: elektraweb-cert
+reporting:
+  host: personelreport
+  tlsSecretName: elektrawebreport-cert
+istio:
+  gateway:
+    name: personel-gateway
+    hostNetwork: true
+    replicas: 1
+```
+
+Ingress'ten degisen davranislar: nginx'e ozel 30 MB body-size limiti ve
+reporting cookie affinity otomatik tasinmadi. Bu surumde uygulama image
+surumleri ElektraWeb ile hizalandi (nodejs-worker v571, angus v1131,
+SQL creation script onprem-v26).
+
+Chart gelistirme kontrolu:
+
+```bash
+python -m pip install -r charts/personel/tests/requirements.txt
+python -B -m unittest discover -s charts/personel/tests -v
+helm lint charts/personel --kube-version 1.35.0
+```
+
 # Longhorn multipath
   https://longhorn.io/kb/troubleshooting-volume-with-multipath/
   
