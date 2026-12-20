@@ -22,6 +22,8 @@ worker:
 dbNames:
   PERSONEL: PERSONEL
   DDLEVENTS: DDLEVENTS
+  ERSDEVELOPER: ERSDEVELOPER
+  PERSONEL_LOGS: PERSONEL_LOGS
 # SQL
 sql:
   connection:
@@ -32,7 +34,29 @@ sql:
   agentEnabled: true
   runCreationScripts: true
   createSqlAgentJobs: true
-  creationScriptImage: ghcr.io/travelaps/elektrawebdb:onprem-v26
+  # personeldb image'i (ghcr.io/travelaps/personeldb). Dacpac'lar image icinde
+  # /personeldb/<DB>/<DB>.dacpac konumundadir; elektrawebdb image'i ile uyumsuzdur.
+  creationScriptImage: ghcr.io/travelaps/personeldb:sha-66d4e50ef12380e1783f692b312017ba631431f5
+  # Publish guvenlik secenekleri (personeldb deploy-gui NEW_INSTALL profili).
+  # Yeni kurulumda dacpac'in DB ayarlarini ve user/rol tanimlarini uygular;
+  # mevcut DB'lerde kaynakta olmayan kolonlari dusurmez (contributor).
+  publishOptions:
+    - /p:ScriptDatabaseOptions=True
+    - /p:ExcludeObjectTypes=Logins;Permissions;ServerRoleMembership;ServerRoles
+    - /p:DropObjectsNotInSource=False
+    - /p:DropIndexesNotInSource=False
+    - /p:DropConstraintsNotInSource=False
+    - /p:DropDmlTriggersNotInSource=False
+    - /p:DropStatisticsNotInSource=False
+    - /p:DropExtendedPropertiesNotInSource=False
+    - /p:BlockOnPossibleDataLoss=True
+    - /p:IgnoreColumnOrder=True
+    - /p:VerifyDeployment=False
+    - /p:DoNotAlterChangeDataCaptureObjects=False
+    - /p:DoNotAlterReplicatedObjects=False
+    - /p:IgnoreIndexOptions=True
+    - /p:AdditionalDeploymentContributors=ElektraWebDB.KeepColumnsNotInSource
+    - /p:AdditionalDeploymentContributorPaths=/personeldb/contributors
 # Angus
 angus:
   install: true

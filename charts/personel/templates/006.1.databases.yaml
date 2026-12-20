@@ -36,4 +36,12 @@ spec:
                 ALTER DATABASE [{{ .Values.dbNames.PERSONEL }}] SET AUTO_CREATE_STATISTICS OFF
                 ALTER DATABASE [{{ .Values.dbNames.PERSONEL }}] SET AUTO_UPDATE_STATISTICS OFF WITH NO_WAIT
               END
+              IF NOT EXISTS ( SELECT * FROM sys.databases WHERE name = '{{ .Values.dbNames.PERSONEL_LOGS }}' )
+              BEGIN
+                CREATE DATABASE {{ .Values.dbNames.PERSONEL_LOGS }} COLLATE TURKISH_CI_AS
+                ALTER DATABASE [{{ .Values.dbNames.PERSONEL_LOGS }}] SET RECOVERY SIMPLE
+                ALTER DATABASE [{{ .Values.dbNames.PERSONEL_LOGS }}] SET AUTO_CLOSE OFF WITH NO_WAIT
+                ALTER DATABASE [{{ .Values.dbNames.PERSONEL_LOGS }}] SET AUTO_CREATE_STATISTICS OFF
+                ALTER DATABASE [{{ .Values.dbNames.PERSONEL_LOGS }}] SET AUTO_UPDATE_STATISTICS OFF WITH NO_WAIT
+              END
 {{ end }}
