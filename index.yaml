@@ -225,6 +225,17 @@ entries:
   elektraweb:
   - apiVersion: v2
     appVersion: 1-452-0
+    created: "2026-12-29T12:35:39.232680529Z"
+    description: ElektraWeb Helm Chart
+    digest: de193394e79521a22dfe07d914530da60c1f880da65e5a6655053ded949228b4
+    kubeVersion: '>=1.32.0-0'
+    name: elektraweb
+    type: application
+    urls:
+    - https://github.com/Travelaps/helm-charts/releases/download/elektraweb-1.8.1/elektraweb-1.8.1.tgz
+    version: 1.8.1
+  - apiVersion: v2
+    appVersion: 1-452-0
     created: "2026-12-20T09:52:36.555173004Z"
     description: ElektraWeb Helm Chart
     digest: 9aead3a33b024897efed8c0f0352ac446b63632f954b020419f9610adb55d23f
@@ -10154,4 +10165,4 @@ entries:
     urls:
     - https://github.com/Travelaps/helm-charts/releases/download/portal-ttseyahat-1.0.0/portal-ttseyahat-1.0.0.tgz
     version: 1.0.0
-generated: "2026-12-20T11:17:32.958311653Z"
+generated: "2026-12-29T12:35:39.241062506Z"
