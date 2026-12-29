@@ -65,8 +65,8 @@ dbNames:
   ERSDEVELOPER: ERSDEVELOPER
   ZDB01: ZDB01
   EMDS_ARCHIVE: EMDS_ARCHIVE
-  # Personel veritabaninin adi. Elektraweb bu veritabanini kurmaz; ERSDEVELOPER ve
-  # EMDS paketleri ona sadece SQLCMD degiskeni ile referans verir (yoksa atlanir).
+  # Personel veritabaninin adi. Elektraweb bu veritabanini kurmaz; ERSDEVELOPER
+  # paketi ona sadece SQLCMD degiskeni ile referans verir (yoksa atlanir).
   PERSONEL: PERSONEL
 # SQL Server
 sql:
