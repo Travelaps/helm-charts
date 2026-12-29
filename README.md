@@ -102,14 +102,20 @@ Uygulama pod'larina sidecar eklenmez; ambient/ztunnel kurulmaz.
 
     # Mesh olmadan Istio: istioctl veya microk8s istio add-on'u gerekmez.
     # Bu surum Kubernetes 1.32-1.36 ile desteklenir; eski 1.27 kurulumunu kullanmayin.
-    helm repo add istio https://istio-release.storage.googleapis.com/charts
+    # Istio 16.12.2026'da GCP barindirmasini kapatti; eski
+    # istio-release.storage.googleapis.com adresi 403 doner.
+    helm repo add istio https://blob.istio.io/istio-release/charts
     helm repo update
     ISTIO_VERSION=1.30.6
     helm upgrade --install istio-base istio/base \
       --version "$ISTIO_VERSION" --namespace istio-system --create-namespace \
       --set defaultRevision=default --wait
     helm upgrade --install istiod istio/istiod \
-      --version "$ISTIO_VERSION" --namespace istio-system --wait
+      --version "$ISTIO_VERSION" --namespace istio-system \
+      --set global.hub=docker.io/istio --wait
+    # global.hub zorunlu: 1.30 chart'inin varsayilan image adresi
+    # (registry.istio.io/release) da kapatildi; istiod ve gateway image'lari
+    # docker.io/istio'dan cekilir.
     kubectl get gatewayclass istio
 
     # Uygulama namespace'lerinde istio-injection=enabled / istio.io/rev /

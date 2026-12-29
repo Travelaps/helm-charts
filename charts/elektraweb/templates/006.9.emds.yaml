@@ -32,6 +32,8 @@ spec:
             - /Variables:LOGSERVER=LOGSERVER
             - /Variables:master=master
             - /Variables:msdb=msdb
+            - /Variables:YDK24=YDK24
+            - /Variables:S02_EMDS=S02_EMDS
             - /TargetTrustServerCertificate:True
             - /SourceTrustServerCertificate:True
 {{ end }}
