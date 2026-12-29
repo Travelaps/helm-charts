@@ -26,6 +26,7 @@ spec:
             - /TargetDatabaseName:{{ .Values.dbNames.ERSDEVELOPER }}
             - /Variables:EMDS={{ .Values.dbNames.EMDS }}
             - /Variables:DDLEVENTS={{ .Values.dbNames.DDLEVENTS }}
+            - /Variables:PERSONEL={{ .Values.dbNames.PERSONEL | default "PERSONEL" }}
             - /TargetTrustServerCertificate:True
             - /SourceTrustServerCertificate:True
 {{ end }}

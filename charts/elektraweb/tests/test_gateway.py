@@ -408,6 +408,26 @@ class GatewayTests(unittest.TestCase):
         self.assertIn("/Variables:master=master", args)
         self.assertIn("/Variables:msdb=msdb", args)
 
+    def test_ersdeveloper_and_emds_publish_define_every_dacpac_variable(self):
+        # elektrawebdb v2.0.x dacpac'lari PERSONEL (ERSDEVELOPER ve EMDS) ile
+        # YDK24 / S02_EMDS (EMDS) degiskenlerini bekler; tanimsiz kalan degisken
+        # bos ada acilir ve publish "Msg 1038" ile durur.
+        documents = render()
+        args = named(documents, "Job", "sql-create-ersdeveloper")[
+            "spec"]["template"]["spec"]["containers"][0]["args"]
+        for variable in ("EMDS=EMDS", "DDLEVENTS=DDLEVENTS", "PERSONEL=PERSONEL"):
+            self.assertIn("/Variables:" + variable, args)
+        args = named(documents, "Job", "sql-create-emds")[
+            "spec"]["template"]["spec"]["containers"][0]["args"]
+        for variable in ("PERSONEL=PERSONEL", "YDK24=YDK24", "S02_EMDS=S02_EMDS"):
+            self.assertIn("/Variables:" + variable, args)
+
+        documents = render({"dbNames": {"PERSONEL": "hotel-personel"}})
+        for job in ("sql-create-ersdeveloper", "sql-create-emds"):
+            args = named(documents, "Job", job)[
+                "spec"]["template"]["spec"]["containers"][0]["args"]
+            self.assertIn("/Variables:PERSONEL=hotel-personel", args)
+
 
 if __name__ == "__main__":
     unittest.main()
