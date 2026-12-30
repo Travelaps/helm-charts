@@ -184,6 +184,17 @@ istio:
     nodeSelector: {}
     # Cloud saglayicisina ozel Service annotation'lari.
     serviceAnnotations: {}
+    # Birden fazla host AYNI wildcard sertifikayi (or. *.otel.example.com)
+    # kullaniyorsa acin. Host basina ayri listener yerine tek "https"
+    # listener'i uretilir. Kapaliyken tarayici HTTP/2 baglantisini hostlar
+    # arasinda yeniden kullandiginda (ayni IP + ayni sertifika) gateway
+    # aralikli 404 doner. Wildcard'a uymayan hostlar kendi listener'inda kalir.
+    # Secret release namespace'inde olmali; chart bu secret icin Certificate
+    # uretmez.
+    wildcard:
+      enabled: false
+      host: ""            # or. "*.otel.example.com"
+      tlsSecretName: ""   # or. wildcard-otel-cert
     # Personel chart'i lokalde bu gateway'i paylasir (attach modu): personel
     # kendi gateway'ini kurmaz, HTTPRoute'larini bu gateway'in
     # https-personel-* listener'larina baglar. host/tlsSecretName degerleri

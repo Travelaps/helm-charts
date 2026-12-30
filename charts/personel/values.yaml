@@ -113,5 +113,15 @@ istio:
     nodeSelector: {}
     # Cloud saglayicisina ozel Service annotation'lari.
     serviceAnnotations: {}
+    # Hostlar ayni wildcard sertifikayi kullaniyorsa acin; route'lar host
+    # basina listener yerine gateway'in tek "https" listener'ina baglanir
+    # (aksi halde HTTP/2 baglanti paylasiminda aralikli 404 gorulur).
+    # Attach modunda elektraweb values'undaki istio.gateway.wildcard ile ayni
+    # host yazilmali (elektraweb >= 1.9.0); tlsSecretName yalnizca
+    # create=true iken gerekir.
+    wildcard:
+      enabled: false
+      host: ""            # or. "*.otel.example.com"
+      tlsSecretName: ""
   # HTTP -> HTTPS yönlendirme
   httpsRedirect: true

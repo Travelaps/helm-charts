@@ -302,6 +302,47 @@ icin DNS-01 veya kurumun guvenilir CA sertifikasini kullanin. Varsayilan
 `elektraweb` gibi kisa host adlari Let's Encrypt sertifikasi alamaz.
 DNS yonlendirmesi tek basina guvenilir HTTPS sertifikasi olusturmaz.
 
+#### Wildcard sertifika: tek HTTPS listener
+
+Birden fazla host **ayni** wildcard sertifikayi (or. `*.otel.example.com`)
+kullaniyorsa `istio.gateway.wildcard` ayarini acin:
+
+```yaml
+istio:
+  gateway:
+    wildcard:
+      enabled: true
+      host: "*.otel.example.com"
+      tlsSecretName: wildcard-otel-cert
+```
+
+Chart bu durumda wildcard'a uyan hostlar icin host basina `https-*` listener
+yerine tek bir `https` listener'i uretir ve route'lari ona baglar. Wildcard'a
+uymayan hostlar (baska domain, birden fazla alt seviye) kendi listener'inda ve
+sertifikasinda kalir. Wildcard secret'i release namespace'ine siz yuklersiniz;
+chart bunun icin Certificate uretmez (wildcard icin DNS-01 gerekir).
+
+Neden gerekli: host basina ayri listener + ortak sertifika + ayni IP durumunda
+tarayici, bir host icin actigi HTTP/2 baglantisini digeri icin de kullanir
+(connection coalescing). Envoy baglantiyi SNI'a gore ilk host'un listener'ina
+bagladigi icin ikinci host'un istegini bulamaz ve **aralikli 404** doner
+(ornegin `app` acikken `api` istekleri). Kontrol:
+
+```bash
+# 404 donuyorsa sorun budur; wildcard acildiktan sonra 200 doner.
+curl -sk --http2 -o /dev/null -w "%{http_code}\n" -H "Host: api.otel.example.com" https://app.otel.example.com/
+```
+
+Personel attach modundaysa ayni `host` degerini personel values'unda da
+`istio.gateway.wildcard` altina yazin (personel >= 1.3.0, elektraweb >= 1.9.0);
+wildcard'a giren personel listener'lari icin `tlsSecretName` gerekmez.
+
+Calisan bir kurulumda gecis: `helm upgrade` Gateway'i ve route'lari ayri ayri
+gunceller, arada route'lar birkac saniye eski listener adina bagli kalabilir.
+Kesintisiz gecis icin once `https` listener'ini ekleyin, route'lara ikinci
+`parentRef` verin, sonra eski listener'lari kaldirin; ardindan `helm upgrade`
+canli durumla ayni ciktiyi uretir.
+
 #### HTTP-01 ile otomatik SSL icin ornek ClusterIssuer
 
 Bu ornek release'in `default` namespace'ine kuruldugunu varsayar. Farkli bir

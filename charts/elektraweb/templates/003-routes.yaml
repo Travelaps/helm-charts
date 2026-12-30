@@ -32,7 +32,7 @@ metadata:
 spec:
   parentRefs:
   - name: {{ $.Values.istio.gateway.name }}
-    sectionName: https-{{ $service.name }}
+    sectionName: {{ $service.sectionName }}
   {{- if not $.Values.istio.httpsRedirect }}
   - name: {{ $.Values.istio.gateway.name }}
     sectionName: http
