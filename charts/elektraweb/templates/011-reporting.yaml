@@ -27,6 +27,10 @@ spec:
               value: {{ .Values.reporting.sqlUser }}
             - name: DS_password
               value: {{ .Values.reporting.sqlPassword }}
+            # Rapor servisi oturumu API uzerinden dogrular; guncel image bu
+            # degisken olmadan acilmaz.
+            - name: DS_endpointUrl
+              value: https://{{ .Values.worker.host }}
 ---
 kind: Service
 apiVersion: v1

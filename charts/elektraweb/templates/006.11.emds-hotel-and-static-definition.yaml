@@ -27,13 +27,21 @@ spec:
             - '-P'
             - {{ .Values.sql.connection.password }}
             - '-I'
+            - '-b'
             - '-Q'
             - |
+              -- TRG_EMDS_MASTER, sunucu lokal olarak isaretli degilse HOTEL'e dogrudan
+              -- INSERT'i "please use Emds Master application" (Msg 51000) ile reddeder ve
+              -- batch'in tamami (sabitler dahil) geri alinir. Trigger'in kendi tanidigi
+              -- gecici tablo bu oturum icin kontrolu atlar.
+              CREATE TABLE #DISABLETRGEMDSMASTER (A INT)
+              {{- if .Values.hotel.install }}
 
               SET IDENTITY_INSERT {{ .Values.dbNames.EMDS }}.dbo.HOTEL ON
               INSERT INTO {{ .Values.dbNames.EMDS }}.dbo.HOTEL(ID,[NAME])
               VALUES({{ .Values.hotel.hotelid }},'{{ .Values.hotel.hotelname }}')
               SET IDENTITY_INSERT {{ .Values.dbNames.EMDS }}.dbo.HOTEL OFF
+              {{- end }}
 
               SET IDENTITY_INSERT {{ .Values.dbNames.EMDS }}.dbo.HOTEL ON
               INSERT INTO {{ .Values.dbNames.EMDS }}.dbo.HOTEL(ID,[NAME])

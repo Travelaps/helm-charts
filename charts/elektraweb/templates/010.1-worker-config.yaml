@@ -27,9 +27,7 @@ data:
         "requestTimeout": 900000,
         "normalTimeout": 90000
       },
-      "redis": {
-        "host": "redis"
-      },
+      "redis": {{ .Values.worker.config.redis | default "redis://redis:6379" | toJson }},
       "amqp": "amqp://guest:guest@rabbit:5672/hotel",
       "applicationUpdateURL": "https://4001.hoteladvisor.net",
       "applicationUpdatePin": "{{ .Values.worker.config.applicationUpdatePin }}",

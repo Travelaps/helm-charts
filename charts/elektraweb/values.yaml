@@ -32,6 +32,10 @@ worker:
       password: aA!01012000
       server: sql
       trustServerCertificate: true
+    # Redis baglanti adresi. Guncel nodejs-worker (v694+) adresi metin olarak
+    # bekler; eski {"host": "redis"} nesnesi "TypeError: Invalid URL" ile
+    # pod'u dusurur. Gerekirse nesne de verilebilir, oldugu gibi yazilir.
+    redis: redis://redis:6379
     readOnly: false
     restartHours: 0
     applicationUpdatePin: uU!01012000
@@ -213,7 +217,9 @@ istio:
         tlsSecretName: personelreport-cert
   # HTTP -> HTTPS yönlendirme
   httpsRedirect: true
-# Create Hotel?
+# Create Hotel? false iken HOTEL tablosuna otel kaydi eklenmez (SYSTEM kayitlari
+# ve adres sabitleri her zaman eklenir). Grup otellerde kayitlar master
+# sistemden uretilen scriptlerle girilir; burada false birakin.
 hotel:
   install: false
   #Mutlaka once cloudda register olup kendi HOTELID'nizi yazmalısınız
