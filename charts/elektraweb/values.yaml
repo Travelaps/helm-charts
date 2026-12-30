@@ -233,6 +233,12 @@ staticData:
 fileUploader:
   install: false
   image: ghcr.io/travelaps/file-uploader:v3
+  # Cok node'lu kurulumda dosyalar hostPath ile tek sunucuda tutuluyorsa pod'u
+  # o sunucuya sabitleyin; aksi halde pod baska node'a gectiginde yuklenen
+  # dosyalar gorunmez olur. Klasorun sahibi 1000:1000 olmali.
+  # nodeSelector:
+  #   kubernetes.io/hostname: hotel-server
+  nodeSelector: {}
   env:
     TRUSTED_ORIGINS: '["https://elektraweb"]'
     TRUSTED_IPS: '["*"]'

@@ -16,6 +16,10 @@ spec:
       labels:
         k8s-app: file-uploader
     spec:
+      {{- with .Values.fileUploader.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       {{- if .Values.fileUploader.volumes }}
       volumes:
         {{- toYaml $.Values.fileUploader.volumes | nindent 8 }}

@@ -568,5 +568,16 @@ class GatewayTests(unittest.TestCase):
         self.assertIn("VALUES(31574,'Otel')", sql)
 
 
+    def test_file_uploader_can_be_pinned_to_the_node_that_holds_its_files(self):
+        def pod(values):
+            return named(render(values), "Deployment", "file-uploader")[
+                "spec"]["template"]["spec"]
+        self.assertNotIn("nodeSelector", pod({"fileUploader": {"install": True}}))
+        self.assertEqual(pod({"fileUploader": {
+            "install": True,
+            "nodeSelector": {"kubernetes.io/hostname": "hotel-01"},
+        }})["nodeSelector"], {"kubernetes.io/hostname": "hotel-01"})
+
+
 if __name__ == "__main__":
     unittest.main()
