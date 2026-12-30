@@ -2,7 +2,16 @@
 {{- $gateway := .Values.istio.gateway }}
 {{- $attach := not $gateway.create }}
 {{- $services := include "personel.gatewayServices" . | fromYamlArray }}
+{{- $wildcard := include "personel.gatewayWildcard" . | fromYaml }}
+{{- $wildcardUsed := false }}
+{{- range $service := $services }}{{- if $service.wildcard }}{{- $wildcardUsed = true }}{{- end }}{{- end }}
+{{- if and $wildcard (not $wildcardUsed) }}
+{{- fail (printf "istio.gateway.wildcard.host %s matches no configured host; disable istio.gateway.wildcard or fix the host values" $wildcard.host) }}
+{{- end }}
 {{- if $gateway.create }}
+{{- if and $wildcard (not $wildcard.tlsSecretName) }}
+{{- fail "istio.gateway.wildcard.tlsSecretName is required when istio.gateway.wildcard.enabled=true and istio.gateway.create=true" }}
+{{- end }}
 {{- $replicas := int $gateway.replicas }}
 {{- if lt $replicas 1 }}
 {{- fail "istio.gateway.replicas must be at least 1" }}
@@ -99,8 +108,24 @@ spec:
     allowedRoutes:
       namespaces:
         from: Same
+  {{- if $wildcard }}
+  # Wildcard sertifikayi paylasan tum hostlar bu tek listener'i kullanir.
+  - name: https
+    hostname: {{ $wildcard.host | quote }}
+    port: 443
+    protocol: HTTPS
+    tls:
+      mode: Terminate
+      certificateRefs:
+      - kind: Secret
+        name: {{ $wildcard.tlsSecretName }}
+    allowedRoutes:
+      namespaces:
+        from: Same
+  {{- end }}
   {{- range $service := $services }}
-  - name: https-{{ $service.name }}
+  {{- if not $service.wildcard }}
+  - name: {{ $service.sectionName }}
     hostname: {{ $service.config.host | quote }}
     port: 443
     protocol: HTTPS
@@ -113,9 +138,12 @@ spec:
       namespaces:
         from: Same
   {{- end }}
+  {{- end }}
 {{- end }}
 {{- $certificates := dict }}
 {{- range $service := $services }}
+{{- /* Wildcard listener'daki hostlar ortak secret'i kullanir; ayrica Certificate uretilmez. */}}
+{{- if not $service.wildcard }}
 {{- $secret := $service.config.tlsSecretName | default $service.secret }}
 {{- $certificate := get $certificates $secret | default (dict "name" $service.name "hosts" list) }}
 {{- $_ := set $certificate "hosts" (append $certificate.hosts $service.config.host) }}
@@ -129,6 +157,7 @@ spec:
 {{- $_ := set $certificate "kind" $kind }}
 {{- end }}
 {{- $_ := set $certificates $secret $certificate }}
+{{- end }}
 {{- end }}
 {{- range $secret, $certificate := $certificates }}
 {{- if $certificate.issuer }}

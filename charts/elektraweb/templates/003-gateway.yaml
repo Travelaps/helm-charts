@@ -14,6 +14,19 @@
 {{- end }}
 {{- $services := include "elektraweb.gatewayServices" . | fromYamlArray }}
 {{- $personel := include "elektraweb.personelListeners" . | fromYamlArray }}
+{{- $wildcard := include "elektraweb.gatewayWildcard" . | fromYaml }}
+{{- $wildcardOwn := false }}
+{{- $wildcardPersonel := false }}
+{{- range $service := $services }}{{- if $service.wildcard }}{{- $wildcardOwn = true }}{{- end }}{{- end }}
+{{- range $listener := $personel }}{{- if $listener.wildcard }}{{- $wildcardPersonel = true }}{{- end }}{{- end }}
+{{- if $wildcard }}
+{{- if not (or $wildcardOwn $wildcardPersonel) }}
+{{- fail (printf "istio.gateway.wildcard.host %s matches no configured host; disable istio.gateway.wildcard or fix the host values" $wildcard.host) }}
+{{- end }}
+{{- if not $wildcard.tlsSecretName }}
+{{- fail "istio.gateway.wildcard.tlsSecretName is required when istio.gateway.wildcard.enabled=true" }}
+{{- end }}
+{{- end }}
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -100,8 +113,24 @@ spec:
         # Personel attach modunda redirect route'u personel namespace'inden
         # baglanir; personel acikken hepsine izin vermek gerekir.
         from: {{ if $personel }}All{{ else }}Same{{ end }}
+  {{- if $wildcard }}
+  # Wildcard sertifikayi paylasan tum hostlar bu tek listener'i kullanir.
+  - name: https
+    hostname: {{ $wildcard.host | quote }}
+    port: 443
+    protocol: HTTPS
+    tls:
+      mode: Terminate
+      certificateRefs:
+      - kind: Secret
+        name: {{ $wildcard.tlsSecretName }}
+    allowedRoutes:
+      namespaces:
+        from: {{ if $wildcardPersonel }}All{{ else }}Same{{ end }}
+  {{- end }}
   {{- range $service := $services }}
-  - name: https-{{ $service.name }}
+  {{- if not $service.wildcard }}
+  - name: {{ $service.sectionName }}
     hostname: {{ $service.config.host | quote }}
     port: 443
     protocol: HTTPS
@@ -114,7 +143,9 @@ spec:
       namespaces:
         from: Same
   {{- end }}
+  {{- end }}
   {{- range $listener := $personel }}
+  {{- if not $listener.wildcard }}
   - name: https-personel-{{ $listener.service }}
     hostname: {{ $listener.host | quote }}
     port: 443
@@ -128,8 +159,11 @@ spec:
       namespaces:
         from: All
   {{- end }}
+  {{- end }}
 {{- $certificates := dict }}
 {{- range $service := $services }}
+{{- /* Wildcard listener'daki hostlar ortak secret'i kullanir; ayrica Certificate uretilmez. */}}
+{{- if not $service.wildcard }}
 {{- $secret := $service.config.tlsSecretName | default $service.secret }}
 {{- $certificate := get $certificates $secret | default (dict "name" $service.name "hosts" list) }}
 {{- $_ := set $certificate "hosts" (append $certificate.hosts $service.config.host) }}
@@ -143,6 +177,7 @@ spec:
 {{- $_ := set $certificate "kind" $kind }}
 {{- end }}
 {{- $_ := set $certificates $secret $certificate }}
+{{- end }}
 {{- end }}
 {{- range $secret, $certificate := $certificates }}
 {{- if $certificate.issuer }}

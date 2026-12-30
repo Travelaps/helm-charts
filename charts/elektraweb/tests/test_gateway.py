@@ -350,6 +350,94 @@ class GatewayTests(unittest.TestCase):
         self.assertFalse([cert for cert in resources(documents, "Certificate")
                           if cert["metadata"]["name"].startswith("personel-")])
 
+    def test_wildcard_hosts_share_one_https_listener(self):
+        # Ayni wildcard sertifikayi kullanan hostlar tek listener'da toplanir;
+        # host basina listener HTTP/2 baglanti paylasiminda 404 uretir.
+        values = {
+            "worker": {"host": "api.otel.example.com", "sslClusterIssuer": "prod"},
+            "angus": {"host": "app.otel.example.com"},
+            "pos": {"host": "pos.otel.example.com"},
+            "reporting": {"host": "report.baska.example.com",
+                          "tlsSecretName": "report-cert",
+                          "sslClusterIssuer": "prod"},
+            "istio": {"gateway": {"wildcard": {
+                "enabled": True, "host": "*.otel.example.com",
+                "tlsSecretName": "wildcard-otel-cert",
+            }}},
+        }
+        documents = render(values)
+        gateway = resources(documents, "Gateway")[0]
+        listeners = {item["name"]: item for item in gateway["spec"]["listeners"]}
+        self.assertEqual(sorted(listeners), ["http", "https", "https-reporting"])
+        shared = listeners["https"]
+        self.assertEqual(shared["hostname"], "*.otel.example.com")
+        self.assertEqual(shared["port"], 443)
+        self.assertEqual(shared["protocol"], "HTTPS")
+        self.assertEqual(shared["tls"]["mode"], "Terminate")
+        self.assertEqual(shared["tls"]["certificateRefs"][0]["name"],
+                         "wildcard-otel-cert")
+        self.assertEqual(shared["allowedRoutes"]["namespaces"]["from"], "Same")
+        for name in ("nodejs-http", "angus", "pos-ng11"):
+            self.assertEqual(
+                [parent["sectionName"] for parent in
+                 named(documents, "HTTPRoute", name)["spec"]["parentRefs"]],
+                ["https"],
+            )
+        # wildcard'a uymayan host kendi listener'inda ve sertifikasinda kalir
+        self.assertEqual(listeners["https-reporting"]["hostname"],
+                         "report.baska.example.com")
+        self.assertEqual(
+            named(documents, "HTTPRoute", "reportingcore")
+            ["spec"]["parentRefs"][0]["sectionName"], "https-reporting")
+        # wildcard secret disaridan gelir: paylasan hostlar icin Certificate yok
+        certificates = resources(documents, "Certificate")
+        self.assertEqual([cert["spec"]["secretName"] for cert in certificates],
+                         ["report-cert"])
+        redirect = named(documents, "HTTPRoute", "elektraweb-gateway-https-redirect")
+        self.assertEqual(redirect["spec"]["parentRefs"][0]["sectionName"], "http")
+        self.assertIn("api.otel.example.com", redirect["spec"]["hostnames"])
+
+    def test_wildcard_only_matches_one_label(self):
+        values = {
+            "worker": {"host": "api.otel.example.com"},
+            "angus": {"host": "a.b.otel.example.com"},
+            "pos": {"host": "otel.example.com"},
+            "istio": {"gateway": {"wildcard": {
+                "enabled": True, "host": "*.otel.example.com",
+                "tlsSecretName": "wildcard-otel-cert",
+            }}},
+        }
+        gateway = resources(render(values), "Gateway")[0]
+        names = [item["name"] for item in gateway["spec"]["listeners"]]
+        self.assertIn("https", names)
+        self.assertNotIn("https-worker", names)
+        self.assertIn("https-angus", names)
+        self.assertIn("https-pos", names)
+
+    def test_wildcard_listener_serves_personel_hosts(self):
+        values = {
+            "worker": {"host": "api.otel.example.com"},
+            "istio": {"gateway": {
+                "wildcard": {"enabled": True, "host": "*.otel.example.com",
+                             "tlsSecretName": "wildcard-otel-cert"},
+                "personel": {"enabled": True, "listeners": [
+                    # wildcard'a giren host icin tlsSecretName gerekmez
+                    {"service": "worker", "host": "ikapi.otel.example.com"},
+                    {"service": "angus", "host": "ik.baska.example.com",
+                     "tlsSecretName": "ik-cert"},
+                ]},
+            }},
+        }
+        gateway = resources(render(values), "Gateway")[0]
+        listeners = {item["name"]: item for item in gateway["spec"]["listeners"]}
+        self.assertNotIn("https-personel-worker", listeners)
+        self.assertEqual(listeners["https"]["allowedRoutes"]["namespaces"]["from"],
+                         "All")
+        self.assertEqual(listeners["https-personel-angus"]["hostname"],
+                         "ik.baska.example.com")
+        self.assertEqual(listeners["https-personel-angus"]["tls"]
+                         ["certificateRefs"][0]["name"], "ik-cert")
+
     def test_invalid_settings_fail_with_explanation(self):
         cases = [
             ({"istio": {"gateway": {"replicas": 0}}}, "must be at least 1"),
@@ -385,6 +473,18 @@ class GatewayTests(unittest.TestCase):
                 "worker": {"tlsSecretName": "shared", "sslIssuer": "one"},
                 "angus": {"tlsSecretName": "shared", "sslIssuer": "two"},
             }, "cannot use different certificate issuers"),
+            ({"istio": {"gateway": {"wildcard": {"enabled": True}}}},
+             "istio.gateway.wildcard.host is required"),
+            ({"istio": {"gateway": {"wildcard": {
+                "enabled": True, "host": "otel.example.com",
+                "tlsSecretName": "x"}}}}, "must look like *.otel.example.com"),
+            ({"worker": {"host": "api.otel.example.com"},
+              "istio": {"gateway": {"wildcard": {
+                  "enabled": True, "host": "*.otel.example.com"}}}},
+             "istio.gateway.wildcard.tlsSecretName is required"),
+            ({"istio": {"gateway": {"wildcard": {
+                "enabled": True, "host": "*.otel.example.com",
+                "tlsSecretName": "x"}}}}, "matches no configured host"),
         ]
         for values, message in cases:
             with self.subTest(values=values):

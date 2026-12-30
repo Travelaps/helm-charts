@@ -20,6 +20,7 @@
 {{- if .Values.dashboardAccess.gateway.enabled -}}
 {{- $services = append $services (dict "name" "dashboard" "config" .Values.dashboardAccess.gateway "backend" "kubernetes-dashboard" "namespace" .Values.dashboard.namespace "port" 443 "secret" "kubernetes-dashboard-cert") -}}
 {{- end -}}
+{{- $wildcard := include "elektraweb.gatewayWildcard" . | fromYaml -}}
 {{- $hosts := dict -}}
 {{- range $service := $services -}}
 {{- $host := required (printf "%s.host is required for gateway routing" $service.name) $service.config.host -}}
@@ -27,6 +28,9 @@
 {{- fail (printf "Gateway host %s is configured more than once" $host) -}}
 {{- end -}}
 {{- $_ := set $hosts $host true -}}
+{{- $shared := eq (include "elektraweb.wildcardMatch" (dict "suffix" $wildcard.suffix "host" $host)) "true" -}}
+{{- $_ := set $service "wildcard" $shared -}}
+{{- $_ := set $service "sectionName" (ternary "https" (printf "https-%s" $service.name) $shared) -}}
 {{- end -}}
 {{- toYaml $services -}}
 {{- end -}}
@@ -35,6 +39,7 @@
 {{- $listeners := list -}}
 {{- $personel := .Values.istio.gateway.personel | default dict -}}
 {{- if $personel.enabled -}}
+{{- $wildcard := include "elektraweb.gatewayWildcard" . | fromYaml -}}
 {{- $hosts := dict -}}
 {{- range $service := include "elektraweb.gatewayServices" . | fromYamlArray -}}
 {{- $_ := set $hosts $service.config.host true -}}
@@ -51,11 +56,43 @@
 {{- end -}}
 {{- $_ := set $hosts $host true -}}
 {{- $_ := set $names $service true -}}
-{{- $listeners = append $listeners (dict "service" $service "host" $host "tlsSecretName" (required "istio.gateway.personel.listeners.tlsSecretName is required" $listener.tlsSecretName)) -}}
+{{- $shared := eq (include "elektraweb.wildcardMatch" (dict "suffix" $wildcard.suffix "host" $host)) "true" -}}
+{{- /* Wildcard listener'a giren host kendi sertifikasini kullanmaz. */ -}}
+{{- $secret := $listener.tlsSecretName | default "" -}}
+{{- if not $shared -}}
+{{- $secret = required "istio.gateway.personel.listeners.tlsSecretName is required" $listener.tlsSecretName -}}
+{{- end -}}
+{{- $listeners = append $listeners (dict "service" $service "host" $host "tlsSecretName" $secret "wildcard" $shared) -}}
 {{- end -}}
 {{- if not $listeners -}}
 {{- fail "istio.gateway.personel.listeners must have at least one entry when personel is enabled" -}}
 {{- end -}}
 {{- end -}}
 {{- toYaml $listeners -}}
+{{- end -}}
+
+{{- /*
+Ayni wildcard sertifikayi paylasan hostlar tek HTTPS listener'da toplanir.
+Host basina ayri listener + ortak sertifika + ayni IP durumunda tarayici
+HTTP/2 baglantisini hostlar arasinda yeniden kullanir (connection
+coalescing); Envoy istegi SNI ile sectigi listener'da bulamaz ve 404 doner.
+*/ -}}
+{{- define "elektraweb.gatewayWildcard" -}}
+{{- $wildcard := .Values.istio.gateway.wildcard | default dict -}}
+{{- if $wildcard.enabled -}}
+{{- $host := required "istio.gateway.wildcard.host is required when istio.gateway.wildcard.enabled=true (or. *.otel.example.com)" $wildcard.host -}}
+{{- $domain := trimPrefix "*." $host -}}
+{{- if or (not (hasPrefix "*." $host)) (not $domain) (contains "*" $domain) -}}
+{{- fail (printf "istio.gateway.wildcard.host must look like *.otel.example.com, got %s" $host) -}}
+{{- end -}}
+{{- toYaml (dict "host" $host "suffix" (printf ".%s" $domain) "tlsSecretName" ($wildcard.tlsSecretName | default "")) -}}
+{{- end -}}
+{{- end -}}
+
+{{- /* "true" when .host is exactly one label under the wildcard domain (.suffix). */ -}}
+{{- define "elektraweb.wildcardMatch" -}}
+{{- if and .suffix (hasSuffix .suffix .host) -}}
+{{- $label := trimSuffix .suffix .host -}}
+{{- if and $label (not (contains "." $label)) -}}true{{- end -}}
+{{- end -}}
 {{- end -}}

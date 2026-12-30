@@ -322,6 +322,55 @@ class GatewayTests(unittest.TestCase):
         self.assertIn("personelapi", by_secret["nodejs3013-cert"]["spec"]["dnsNames"])
         self.assertIn("personel", by_secret["personel-cert"]["spec"]["dnsNames"])
 
+    def test_wildcard_attach_mode_uses_shared_https_listener(self):
+        values = {
+            "worker": {"host": "ikapi.otel.example.com",
+                       "sslClusterIssuer": "letsencrypt-prod"},
+            "angus": {"host": "ik.otel.example.com"},
+            "reporting": {"host": "ikreport.baska.example.com"},
+            "istio": {"gateway": {
+                "create": False, "name": "elektraweb-gateway",
+                "namespace": "default",
+                "wildcard": {"enabled": True, "host": "*.otel.example.com"},
+            }},
+        }
+        documents = render(values)
+        self.assertFalse(resources(documents, "Gateway"))
+        for name in ("nodejs-http", "angus"):
+            parents = named(documents, "HTTPRoute", name)["spec"]["parentRefs"]
+            self.assertEqual([parent["sectionName"] for parent in parents], ["https"])
+            self.assertEqual(parents[0]["namespace"], "default")
+        # wildcard'a uymayan host personel listener'inda kalir
+        self.assertEqual(
+            named(documents, "HTTPRoute", "reportingcore")
+            ["spec"]["parentRefs"][0]["sectionName"], "https-personel-reporting")
+        # wildcard secret elektraweb tarafinda: paylasan host icin Certificate yok
+        self.assertFalse(resources(documents, "Certificate"))
+
+    def test_wildcard_own_gateway_shares_one_https_listener(self):
+        values = {
+            "worker": {"host": "ikapi.otel.example.com"},
+            "angus": {"host": "ik.otel.example.com"},
+            "reporting": {"host": "ikreport.otel.example.com"},
+            "istio": {"gateway": {"wildcard": {
+                "enabled": True, "host": "*.otel.example.com",
+                "tlsSecretName": "wildcard-otel-cert",
+            }}},
+        }
+        documents = render(values)
+        gateway = resources(documents, "Gateway")[0]
+        listeners = {item["name"]: item for item in gateway["spec"]["listeners"]}
+        self.assertEqual(sorted(listeners), ["http", "https"])
+        self.assertEqual(listeners["https"]["hostname"], "*.otel.example.com")
+        self.assertEqual(listeners["https"]["tls"]["certificateRefs"][0]["name"],
+                         "wildcard-otel-cert")
+        self.assertEqual(listeners["https"]["allowedRoutes"]["namespaces"]["from"],
+                         "Same")
+        for name in ("nodejs-http", "angus", "reportingcore"):
+            self.assertEqual(
+                named(documents, "HTTPRoute", name)
+                ["spec"]["parentRefs"][0]["sectionName"], "https")
+
     def test_invalid_settings_fail_with_explanation(self):
         cases = [
             ({"istio": {"gateway": {"replicas": 0}}}, "must be at least 1"),
@@ -340,6 +389,15 @@ class GatewayTests(unittest.TestCase):
                 "worker": {"tlsSecretName": "shared", "sslIssuer": "one"},
                 "angus": {"tlsSecretName": "shared", "sslIssuer": "two"},
             }, "cannot use different certificate issuers"),
+            ({"istio": {"gateway": {"wildcard": {"enabled": True}}}},
+             "istio.gateway.wildcard.host is required"),
+            ({"worker": {"host": "ikapi.otel.example.com"},
+              "istio": {"gateway": {"wildcard": {
+                  "enabled": True, "host": "*.otel.example.com"}}}},
+             "istio.gateway.wildcard.tlsSecretName is required"),
+            ({"istio": {"gateway": {"wildcard": {
+                "enabled": True, "host": "*.otel.example.com",
+                "tlsSecretName": "x"}}}}, "matches no configured host"),
         ]
         for values, message in cases:
             with self.subTest(values=values):
