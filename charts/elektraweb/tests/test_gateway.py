@@ -528,5 +528,56 @@ class GatewayTests(unittest.TestCase):
         self.assertIn("/Variables:PERSONEL=hotel-personel", args)
 
 
+    def test_worker_redis_is_a_url_and_reporting_gets_the_api_endpoint(self):
+        # nodejs-worker v694+ redis ayarini adres olarak bekler ({"host": ...}
+        # nesnesi "TypeError: Invalid URL" ile pod'u dusurur); guncel
+        # reportingfull image'i DS_endpointUrl olmadan acilmaz.
+        import json
+        documents = render({"worker": {"host": "api.otel.example.com"}})
+        config = json.loads(next(iter(
+            named(documents, "ConfigMap", "worker-config")["data"].values())))
+        self.assertEqual(config["redis"], "redis://redis:6379")
+        env = {item["name"]: item["value"] for item in named(
+            documents, "Deployment", "reportingcore")[
+            "spec"]["template"]["spec"]["containers"][0]["env"]}
+        self.assertEqual(env["DS_endpointUrl"], "https://api.otel.example.com")
+
+        documents = render({"worker": {"config": {"redis": {"host": "redis"}}}})
+        config = json.loads(next(iter(
+            named(documents, "ConfigMap", "worker-config")["data"].values())))
+        self.assertEqual(config["redis"], {"host": "redis"})
+
+    def test_static_definitions_bypass_master_trigger_and_hotel_is_optional(self):
+        # TRG_EMDS_MASTER dogrudan HOTEL INSERT'ini reddeder ve batch'i geri
+        # alir; gecici tablo olmadan sabitler de yazilmaz. hotel.install
+        # false iken ornek otel kaydi eklenmemeli.
+        def script(values=None):
+            args = named(render(values), "Job",
+                         "sql-insert-hotel-and-static-definitions")[
+                "spec"]["template"]["spec"]["containers"][0]["args"]
+            self.assertIn("-b", args)
+            return args[-1]
+        sql = script()
+        self.assertLess(sql.index("CREATE TABLE #DISABLETRGEMDSMASTER"),
+                        sql.index("INSERT INTO"))
+        self.assertNotIn("VALUES(24434", sql)
+        self.assertIn("VALUES(0,'SYSTEM HOTEL')", sql)
+        self.assertIn("'endpointUrl','https://nodejs4001'", sql)
+        sql = script({"hotel": {"install": True, "hotelid": 31574,
+                                "hotelname": "Otel"}})
+        self.assertIn("VALUES(31574,'Otel')", sql)
+
+
+    def test_file_uploader_can_be_pinned_to_the_node_that_holds_its_files(self):
+        def pod(values):
+            return named(render(values), "Deployment", "file-uploader")[
+                "spec"]["template"]["spec"]
+        self.assertNotIn("nodeSelector", pod({"fileUploader": {"install": True}}))
+        self.assertEqual(pod({"fileUploader": {
+            "install": True,
+            "nodeSelector": {"kubernetes.io/hostname": "hotel-01"},
+        }})["nodeSelector"], {"kubernetes.io/hostname": "hotel-01"})
+
+
 if __name__ == "__main__":
     unittest.main()
